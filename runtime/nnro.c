@@ -436,13 +436,21 @@ static int attach_dll(NroModule *m) {
         if (dll) printf("nn::ro: %s from %s\n", m->info->name, hp);
     }
     if (!dll) dll = LoadLibraryA(path);
+#ifdef PLAT_IOS                                             /* (iOS runs no other programs: every module is built on the PC) */
+    const char *python = NULL;
+#else
     const char *python = getenv("SSBU_NRO_AUTOBUILD");       /* development aid: path of python.exe; lift a missing module on demand */
+#endif
     if (!dll && python && python[0]) {
         char cmd[MAX_PATH * 4];
         snprintf(cmd, sizeof cmd, "\"\"%s\" \"%.*sbuild.py\" nro %s\"", python, (int)n, path, m->info->name);
         printf("nn::ro::LoadModule: %s has no lifted code yet, building it: %s\n", m->info->name, cmd);
         DWORD t0 = GetTickCount();
+#ifdef PLAT_IOS
+        int rc = -1;
+#else
         int rc = system(cmd);
+#endif
         printf("nn::ro::LoadModule: build of %s finished with code %d after %.1f s\n", m->info->name, rc, (GetTickCount() - t0) / 1000.0);
         dll = LoadLibraryA(path);
     }

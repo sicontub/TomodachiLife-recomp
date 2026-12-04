@@ -15,7 +15,7 @@
 #define glCompressedTexImage3D plat_sys_glCompressedTexImage3D
 #define glSampleCoverage plat_sys_glSampleCoverage
 #define GL_GLEXT_LEGACY
-#ifdef __APPLE__                 /* macOS: the OpenGL framework's header (GL 2.1 legacy profile). It declares GL 1.2 - 2.1
+#if defined(__APPLE__) && !defined(PLAT_IOS)   /* macOS (iOS has no desktop GL: Mesa's header, as Android): the OpenGL framework's header (GL 2.1 legacy profile). It declares GL 1.2 - 2.1
                                     functions that nvn_gl.c loads itself as pointers of the same name: all of nvn_gl.c's
                                     names are moved out of the way while it is read (list: the GLF / GLO tables there) */
 #define GL_SILENCE_DEPRECATION

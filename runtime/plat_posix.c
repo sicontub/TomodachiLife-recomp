@@ -52,18 +52,29 @@ struct pm_scan_arg { uint64_t size, flags, start, end, walk_end, vec, vec_len, m
 #endif
 #include <sys/ioctl.h>
 #include <SDL3/SDL.h>
+#ifndef PLAT_IOS                       /* (iOS: no <sys/random.h>; arc4random_buf below) */
 #include <sys/random.h>
+#endif
 #include <signal.h>
 #include <pwd.h>
 #include <unwind.h>
 #ifdef __APPLE__
 #include <mach/mach.h>
+#ifdef PLAT_IOS                                  /* iOS's SDK refuses <mach/mach_vm.h>: the vm_* forms (64-bit on arm64) */
+#define mach_vm_address_t vm_address_t
+#define mach_vm_size_t vm_size_t
+#define mach_vm_region vm_region_64
+#define mach_vm_read_overwrite vm_read_overwrite
+#else
 #include <mach/mach_vm.h>
+#endif
 #include <mach-o/dyld.h>
 #include <mach-o/loader.h>
 #include <sys/sysctl.h>
 #include <libkern/OSCacheControl.h>
+#ifndef PLAT_IOS
 #include <os/os_sync_wait_on_address.h>
+#endif
 #define PLAT_SO_EXT ".dylib"
 #ifndef MAP_STACK
 #define MAP_STACK 0
@@ -74,11 +85,36 @@ struct pm_scan_arg { uint64_t size, flags, start, end, walk_end, vec, vec_len, m
 #define st_ctim st_ctimespec
 static int get_nprocs(void) { long n = sysconf(_SC_NPROCESSORS_ONLN); return n > 0 ? (int)n : 1; }
 static int sched_getcpu(void) { return -1; }          /* macOS cannot say: GetCurrentProcessorNumber answers 0 */
+#ifdef PLAT_IOS
+static ssize_t getrandom(void *b, size_t n, unsigned flags) { (void)flags; arc4random_buf(b, n); return (ssize_t)n; }
+#else
 static ssize_t getrandom(void *b, size_t n, unsigned flags) { (void)flags; if (n > 256) n = 256; return getentropy(b, n) ? -1 : (ssize_t)n; }
+#endif
 /* The futex of the condition variables: os_sync_wait_on_address (macOS 14.4+), the public form of the same wait on a word.
  * As with the futex a timeout fails with ETIMEDOUT; a wake with no waiter fails with ENOENT, which no caller looks at. */
 #define FUTEX_WAIT_PRIVATE 0
 #define FUTEX_WAKE_PRIVATE 1
+#ifdef PLAT_IOS
+/* iOS before 17.4 has no os_sync_wait_on_address: libSystem's __ulock calls, which it is built on (every iOS since 10).
+ * UL_COMPARE_AND_WAIT: wait while *a == v; the timeout is in microseconds; ULF_WAKE_ALL wakes every waiter. */
+extern int __ulock_wait(uint32_t operation, void *addr, uint64_t value, uint32_t timeout_us);
+extern int __ulock_wake(uint32_t operation, void *addr, uint64_t wake_value);
+#define UL_COMPARE_AND_WAIT 1
+#define ULF_WAKE_ALL 0x100
+#define ULF_NO_ERRNO 0x1000000
+static long futex(volatile uint32_t *a, int op, uint32_t v, const struct timespec *ts) {
+    if (op == FUTEX_WAKE_PRIVATE) {
+        int r = __ulock_wake(UL_COMPARE_AND_WAIT | ULF_NO_ERRNO | (v == 1 ? 0 : ULF_WAKE_ALL), (void *)a, 0);
+        if (r < 0) { errno = -r; return -1; }
+        return 0;
+    }
+    uint64_t us = ts ? (uint64_t)ts->tv_sec * 1000000ULL + (uint64_t)ts->tv_nsec / 1000 : 0;
+    if (ts && !us) us = 1;                             /* 0 = no timeout for __ulock_wait */
+    int r = __ulock_wait(UL_COMPARE_AND_WAIT | ULF_NO_ERRNO, (void *)a, v, us > 0xFFFFFFFFull ? 0xFFFFFFFFu : (uint32_t)us);
+    if (r < 0) { errno = -r; return -1; }
+    return 0;
+}
+#else
 static long futex(volatile uint32_t *a, int op, uint32_t v, const struct timespec *ts) {
     if (op == FUTEX_WAKE_PRIVATE)
         return v == 1 ? os_sync_wake_by_address_any((void *)a, 4, OS_SYNC_WAKE_BY_ADDRESS_NONE) : os_sync_wake_by_address_all((void *)a, 4, OS_SYNC_WAKE_BY_ADDRESS_NONE);
@@ -86,6 +122,7 @@ static long futex(volatile uint32_t *a, int op, uint32_t v, const struct timespe
     return os_sync_wait_on_address_with_timeout((void *)a, v, 4, OS_SYNC_WAIT_ON_ADDRESS_NONE, OS_CLOCK_MACH_ABSOLUTE_TIME,
                                                 (uint64_t)ts->tv_sec * 1000000000ULL + (uint64_t)ts->tv_nsec);
 }
+#endif
 /* The image a handle of LoadLibraryA belongs to (macOS has no dlinfo): every loaded image asked again with the same flags,
  * which gives the same handle. */
 static int dyld_image_of(void *m, const char **path, uintptr_t *base) {
@@ -1673,7 +1710,12 @@ static void *sys_dlopen(const char *name) {        /* a system library by its pl
 }
 HMODULE LoadLibraryA(LPCSTR name) {
     static const struct { const char *win, *linux_; } map[] = {
-#ifdef __APPLE__                                  /* Homebrew's libraries; the Vulkan loader finds MoltenVK through its driver file */
+#ifdef PLAT_IOS                                   /* the app's own frameworks (scripts/ios/build_ipa.py): MoltenVK is called directly,
+                                                     no Vulkan loader; SDL3 and libopus as built for the device */
+        {"vulkan-1.dll", "@executable_path/Frameworks/MoltenVK.framework/MoltenVK"},
+        {"SDL3.dll", "@executable_path/Frameworks/SDL3.framework/SDL3"},
+        {"libopus-0.dll", "@executable_path/Frameworks/opus.framework/opus"}, {"opus.dll", "@executable_path/Frameworks/opus.framework/opus"},
+#elif defined(__APPLE__)                          /* Homebrew's libraries; the Vulkan loader finds MoltenVK through its driver file */
         {"vulkan-1.dll", "libvulkan.1.dylib"}, {"libopus-0.dll", "libopus.0.dylib"}, {"opus.dll", "libopus.0.dylib"},
         {"SDL3.dll", "libSDL3.0.dylib"}, {"opengl32.dll", "/System/Library/Frameworks/OpenGL.framework/OpenGL"},
 #elif defined(__ANDROID__)                        /* the system's Vulkan loader; SDL3 is the app's own */

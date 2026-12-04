@@ -1,6 +1,7 @@
 build/
 build-linux/
 build-android/
+build-ios/
 # made from the game binary: never committed
 tools/lifter/difftest_gen.c
 tools/lifter/difftest_*.json

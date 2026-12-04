@@ -31,14 +31,22 @@ TARGET_MACOS = os.environ.get('RECOMP_TARGET') == 'macos'
 # loads (android_main.c: SDL_main), the game libtomodachi_game.so; scripts/android/build_apk.py packs them.
 TARGET_ANDROID = os.environ.get('RECOMP_TARGET') == 'android'
 ANDROID_ABI = os.environ.get('RECOMP_ANDROID_ABI', 'arm64-v8a')
-TARGET_POSIX = TARGET_LINUX or TARGET_MACOS or TARGET_ANDROID
+# RECOMP_TARGET=ios: iPhone / iPad (arm64, iOS 15+), cross-compiled on the PC (scripts/ios/build_libs.py) with any recent
+# clang + ld64.lld and an iPhoneOS SDK (RECOMP_IOS_SDK). Vulkan through MoltenVK, SDL3 as a framework; the host runtime is
+# the app's executable (ios_main.m: SDL_main), the game tomodachi_game.dylib beside it. PLAT_IOS marks the iOS differences
+# inside the shared Apple code (no <mach/mach_vm.h>, no os_sync before 17.4, no desktop GL, the text prompt).
+TARGET_IOS = os.environ.get('RECOMP_TARGET') == 'ios'
+IOS_SDK = os.environ.get('RECOMP_IOS_SDK', '')
+IOS_MIN = os.environ.get('RECOMP_IOS_MIN', '15.0')
+TARGET_POSIX = TARGET_LINUX or TARGET_MACOS or TARGET_ANDROID or TARGET_IOS
 PLAT_FLAGS = ['-fPIC', '-fvisibility=hidden', '-include', os.path.join(HERE, 'plat', 'plat_pre.h')] if TARGET_POSIX else []
 MACOS_MIN = ['-mmacosx-version-min=14.4'] if TARGET_MACOS else []     # os_sync_wait_on_address (plat_posix.c): macOS 14.4+
 PLAT_FLAGS += MACOS_MIN
 PLAT_FLAGS += ['--target=%s-linux-android29' % ('x86_64' if ANDROID_ABI == 'x86_64' else 'aarch64')] if TARGET_ANDROID else []
 # x86-64: 16-byte atomics (the lifted LDXP/STXP, CASP) inline as cmpxchg16b; without it -O1 code on Linux calls
 # __atomic_compare_exchange_16 (libatomic) and -O2 code on Windows __sync_val_compare_and_swap_16, neither of them linked
-PLAT_FLAGS += ['-mcx16'] if not TARGET_MACOS and not (TARGET_ANDROID and ANDROID_ABI != 'x86_64') else []
+PLAT_FLAGS += ['-target', 'arm64-apple-ios' + IOS_MIN, '-isysroot', IOS_SDK, '-DPLAT_IOS=1'] if TARGET_IOS else []
+PLAT_FLAGS += ['-mcx16'] if not TARGET_MACOS and not TARGET_IOS and not (TARGET_ANDROID and ANDROID_ABI != 'x86_64') else []
 CFLAGS = ['-c', '-O1', '-w', '-fno-strict-aliasing', '-I', HERE, '-I', GEN] + PLAT_FLAGS
 HOST_SOURCES = ['hostrt.c', 'boot.c', 'nnsdk.c', 'libcxx.c', 'os_threads.c', 'nvn_stub.c', 'nvn_gl.c', 'nvn_vk.c', 'mx_translate.c', 'tex_decode.c', 'nnfs.c', 'clib.c', 'nntime.c', 'nnhid.c', 'nnpad_sdl.c', 'nnpad_gca.c', 'display.c', 'nnpl.c', 'nnfontll.c', 'nnmovie.c', 'nnmisc.c', 'nnaudio.c', 'nnro.c', 'nnmovie_mf.c', 'nniostream.c', 'nncxxrt.c', 'nncxxlib.c', 'nnlibc2.c',
                 'sdklift_rt.c', 'nnsdk2.c', 'nnmii.c', 'nnapplet.c', 'nnalbum.c', 'nnnet.c', 'nnfsdir.c', 'nnunwind.c', 'nvn_sdk.c', 'nvn_c4.c', 'nvn_c5.c', 'hitch.c', 'gfx_options.c', 'debug_mode.c', 'r1_state.c',
@@ -167,7 +175,7 @@ def cmd_compile(jobs, force):
 
 # The lifted game code lives in ssbu_game.dll, linked only when obj\ changes; the exe holds just the
 # host runtime, so the edit-link-run loop costs a couple of seconds (see game_shim.c, gamedll.c).
-GAME_DLL = os.environ.get('RECOMP_DLL', 'libtomodachi_game.so' if TARGET_ANDROID else 'tomodachi_game' + ('.dylib' if TARGET_MACOS else '.so' if TARGET_LINUX else '.dll'))
+GAME_DLL = os.environ.get('RECOMP_DLL', 'libtomodachi_game.so' if TARGET_ANDROID else 'tomodachi_game' + ('.dylib' if TARGET_MACOS or TARGET_IOS else '.so' if TARGET_LINUX else '.dll'))
 HOST_FLAGS = ['-O1', '-g', '-w', '-fno-strict-aliasing', '-I', HERE, '-I', GEN, '-Dfn_table=(*game_fn_table_p)', '-Dfn_table_count=(*game_fn_table_count_p)',
               '-Ddyn_syms=(*game_dyn_syms_p)', '-Ddyn_sym_count=(*game_dyn_sym_count_p)', '-DGAME_DLL_NAME="%s"' % GAME_DLL,
               '-I', os.path.join(os.environ.get('SDL3_ROOT', os.path.join(HERE, '..', 'reference', 'upstream', 'SDL3-3.4.18-VC', 'SDL3-3.4.18')), 'include'),
@@ -206,6 +214,21 @@ if TARGET_ANDROID:
                                           '-I', os.path.join(os.environ.get('SDL3_ROOT', ''), 'include')]
     if HAVE_IMGUI:
         LIBS += ['-lc++_static', '-lc++abi']
+elif TARGET_IOS:
+    # As Android: SDL3's headers from SDL3_ROOT, SDL3.framework built for the device (IOS_SDL3_FRAMEWORKS: its folder), Mesa's
+    # GL header (plat/android; gl_none.c answers the GL 1.1 calls nvn_gl.c makes, which never run: Vulkan only), no FFmpeg
+    # (movie_none.c), no online play yet (net_off.c). MoltenVK is loaded at run time (plat_posix.c LoadLibraryA).
+    HOST_FLAGS = HOST_FLAGS + PLAT_FLAGS + ['-I', os.path.join(HERE, 'plat'), '-I', os.path.join(HERE, 'plat', 'android')]
+    HOST_SOURCES = [n for n in HOST_SOURCES if n not in ('net_relay.c', 'nnmovie_mf.c')] + ['plat_posix.c', 'net_off.c', 'movie_none.c', 'gl_none.c', 'ios_main.m', 'ios_rt.c']
+    _fw = os.environ.get('IOS_SDL3_FRAMEWORKS', '')
+    LIBS = (['-F', _fw] if _fw else []) + ['-framework', 'SDL3', '-framework', 'UIKit', '-framework', 'Foundation', '-framework', 'Metal',
+                                          '-framework', 'QuartzCore', '-framework', 'GameController', '-framework', 'AVFoundation',
+                                          '-framework', 'CoreAudio', '-framework', 'AudioToolbox', '-framework', 'CoreHaptics',
+                                          '-framework', 'CoreMotion', '-lm', '-fuse-ld=lld']
+    CXX_FLAGS = CXX_FLAGS + PLAT_FLAGS + ['-I', os.path.join(HERE, 'plat'), '-I', os.path.join(HERE, 'plat', 'android'),
+                                          '-I', os.path.join(os.environ.get('SDL3_ROOT', ''), 'include')]
+    if HAVE_IMGUI:
+        LIBS += ['-lc++']
 elif TARGET_POSIX:
     # SDL3_PREFIX (scripts/setup.py): the SDL3 install_deps.sh built (deps/sdl3-linux), by its folders, as pkg-config breaks a
     # path with a space into two words (the exe finds libSDL3.so.0 beside it: rpath $ORIGIN)
@@ -272,6 +295,8 @@ def link_dll(objs, dll, rsp, implib=True, fltused=False, map_file=None):
         f.write('\n'.join('"%s"' % o.replace('\\', '/') for o in objs))
     if TARGET_MACOS:          # a .dylib found through the exe's rpath; undefined names resolve at load, as on Linux
         return subprocess.run([CLANG, '-dynamiclib', '@' + rsp, '-o', dll] + PLAT_FLAGS + ['-lm', '-Wl,-install_name,@rpath/' + os.path.basename(dll), '-Wl,-undefined,dynamic_lookup'], capture_output=True, text=True, errors='replace')
+    if TARGET_IOS:            # as macOS; the installer (SideStore / AltStore) signs it with the app
+        return subprocess.run([CLANG, '-dynamiclib', '@' + rsp, '-o', dll] + PLAT_FLAGS + ['-fuse-ld=lld', '-lm', '-Wl,-install_name,@rpath/' + os.path.basename(dll), '-Wl,-undefined,dynamic_lookup'], capture_output=True, text=True, errors='replace')
     if TARGET_LINUX:          # a .so: -z now resolves everything at load, as a DLL is
         return subprocess.run([CLANG, '-shared', '@' + rsp, '-o', dll] + PLAT_FLAGS + ['-lm', '-Wl,-soname,' + os.path.basename(dll), '-Wl,-z,now'], capture_output=True, text=True, errors='replace')
     if TARGET_ANDROID:        # Android binds everything at load: a missing name must fail here (--no-undefined), not at start
@@ -349,8 +374,10 @@ def game_import_lib(objdir):
 def compile_host(job):
     src, obj = job
     flags = CXX_FLAGS if src.endswith('.cpp') else HOST_FLAGS
-    if TARGET_ANDROID and os.path.basename(src) == 'boot.c':
-        flags = flags + ['-Dmain=tomo_main']        # android_main.c's SDL_main calls it
+    if (TARGET_ANDROID or TARGET_IOS) and os.path.basename(src) == 'boot.c':
+        flags = flags + ['-Dmain=tomo_main']        # android_main.c's / ios_main.m's SDL_main calls it
+    if src.endswith('.m'):
+        flags = flags + ['-x', 'objective-c', '-fobjc-arc']
     r = subprocess.run([CLANG, '-c'] + flags + [src, '-o', obj], capture_output=True, text=True, errors='replace')
     return src, r.returncode, (r.stdout + r.stderr)[-3000:]
 
@@ -421,6 +448,10 @@ def cmd_link(host_only=False):
     if TARGET_MACOS:          # host alone (build.py host): the game library's names are left to be found at load
         game = ['-Wl,-undefined,dynamic_lookup'] if host_only else [os.path.join(HERE, GAME_DLL)]
         r = subprocess.run([CLANG] + MACOS_MIN + objs + game + ['-Wl,-rpath,@executable_path'] + LIBS + ['-o', out], capture_output=True, text=True, errors='replace')
+    elif TARGET_IOS:          # the app's executable; the game library beside it (@executable_path)
+        game = ['-Wl,-undefined,dynamic_lookup'] if host_only and not os.path.exists(os.path.join(HERE, GAME_DLL)) else [os.path.join(HERE, GAME_DLL)]
+        r = subprocess.run([CLANG] + PLAT_FLAGS + objs + game + ['-Wl,-rpath,@executable_path', '-Wl,-rpath,@executable_path/Frameworks'] + LIBS + ['-o', out],
+                           capture_output=True, text=True, errors='replace')
     elif TARGET_LINUX:
         game = ['-L', HERE, '-l:' + GAME_DLL] if not host_only or os.path.exists(os.path.join(HERE, GAME_DLL)) else ['-Wl,--unresolved-symbols=ignore-in-object-files']      # host alone without the library: a compile + link check, not runnable
         r = subprocess.run([CLANG] + objs + game + ['-Wl,-rpath,$ORIGIN'] + LIBS + ['-o', out], capture_output=True, text=True, errors='replace')

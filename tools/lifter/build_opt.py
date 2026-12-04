@@ -66,7 +66,7 @@ MEM_LIMIT = 0
 # reservation is also the compiler's address-space limit: a file that passes it is compiled again with twice as much (up
 # to MEM_BUDGET) before it takes the next step of the fallback ladder. macOS enforces no limit: there it only paces.
 MEM_BUDGET = 0
-POSIX_TARGET = os.environ.get('RECOMP_TARGET') in ('linux', 'macos')
+POSIX_TARGET = os.environ.get('RECOMP_TARGET') in ('linux', 'macos', 'ios')
 DEF = re.compile(r'^(?:static )?void (\w+)\((Ctx \*c(?:, uint64_t rp)?)\) \{$')
 
 

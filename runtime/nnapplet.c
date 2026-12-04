@@ -255,6 +255,26 @@ static int kbd_run_dialog(KbdDialog *k) {
     if (r == -1) { printf("nn::swkbd: the text dialog could not be created (error %lu); answered as cancelled\n", GetLastError()); return 0; }
     return (int)r;
 }
+#elif defined(PLAT_IOS)
+/* iOS: a text alert (ios_main.m), run modally on the main thread. Cancel: cancelled. */
+int ios_text_prompt(const char *info, const char *initial, int password, char *out, size_t cap);
+static int kbd_run_dialog(KbdDialog *k) {
+    char info[1800], init[1600], out[2048], hdr[600], sub[600], guide[600];
+    WideCharToMultiByte(CP_UTF8, 0, k->header, -1, hdr, sizeof hdr, NULL, NULL);
+    WideCharToMultiByte(CP_UTF8, 0, k->sub, -1, sub, sizeof sub, NULL, NULL);
+    WideCharToMultiByte(CP_UTF8, 0, k->guide, -1, guide, sizeof guide, NULL, NULL);
+    WideCharToMultiByte(CP_UTF8, 0, k->initial, -1, init, sizeof init, NULL, NULL);
+    snprintf(info, sizeof info, "%s%s%s%s%s", hdr, hdr[0] && sub[0] ? "\n" : "", sub, (hdr[0] || sub[0]) && guide[0] ? "\n" : "", guide);
+    if (!info[0]) snprintf(info, sizeof info, "Enter text");
+    for (;;) {
+        if (!ios_text_prompt(info, init, k->password, out, sizeof out)) return 0;
+        k->text[0] = 0;
+        MultiByteToWideChar(CP_UTF8, 0, out, -1, k->text, SWKBD_MAX_CHARS + 1);
+        k->text[SWKBD_MAX_CHARS] = 0;
+        if (k->max_len > 0 && (int)wcslen(k->text) > k->max_len) k->text[k->max_len] = 0;
+        if ((int)wcslen(k->text) >= k->min_len) return 1;
+    }
+}
 #else
 /* Linux build: the desktop's own text prompt (kdialog, else zenity), run as a child process. No prompt program, or
  * closed without OK: cancelled. */
