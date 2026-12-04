@@ -13,7 +13,8 @@ own PC.
 
 ## What you need
 
-- **The device:** an iPhone or iPad on iOS / iPadOS 15 or newer, and a controller (touch input is not done yet).
+- **The device:** an iPhone or iPad on iOS / iPadOS 15 or newer. The game runs in handheld mode and takes touch input; a
+  controller works too.
   Memory is the open question (see *Known limits*).
 - **The PC:** a finished Windows or Linux build of this project (`scripts/setup.py`, or the folder the Windows
   installer made). On Windows you also need **WSL** with Ubuntu:
@@ -51,11 +52,12 @@ sets options for the next start, one `NAME=value` per line, the same variables a
 
 - **Memory.** The Android build asks for 8 GB of RAM. Phones with 3 or 4 GB, such as the iPhone SE (2nd gen) or the iPad
   (7th gen), may be closed by iOS when the game uses more than it allows. The app logs the device's RAM and how much it
-  may use at every start, and sets `TOMO_LOWMEM=1` on devices with less than 5 GB. Lowering the game's use further is
-  the next part of the work.
+  may use at every start, and sets `TOMO_LOWMEM=1` on devices with less than 5 GB, which selects the low graphics
+  profile (`profile = low`: half resolution scale). Lowering the game's use further is the next part of the work.
 - **The memory entitlements.** `build_ipa.py` asks for *increased memory limit* and *extended virtual addressing* when
   [ldid](https://github.com/ProcursusTeam/ldid) is installed. The installer keeps them only if your Apple ID allows
   them.
-- **No touch input yet:** use a controller.
+- **Touch:** the screen is the console's touch screen (16:9 picture, centred). There are no on-screen buttons yet, so
+  menus that need a button press need a controller.
 - **No movies** (`movie_none.c`) and **no online play** (`net_off.c`) yet.
 - The first start prepares the game's shaders and takes longer.

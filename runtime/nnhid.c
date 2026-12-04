@@ -1013,9 +1013,23 @@ static void hid_ControllerColor1(Ctx *c) {                  /* (NpadControllerCo
 }
 static void hid_ControllerColor2(Ctx *c) { RET(HID_COLOR_NO_CONTROLLER); }   /* (left, right, id): Joy-Con colours; no Joy-Con is ever attached */
 static void hid_InitializeTouchScreen(Ctx *c) { (void)c; g_touch_ready = 1; }
-static void hid_GetTouchScreenState(Ctx *c) {               /* docked console: the screen is in the dock, no touch can arrive */
+/* The touch screen: docked, none can arrive. Where the host has one (iOS, display.c), its fingers are the console's, in
+ * the 1280x720 space. TouchState (0x28 bytes): uint64 delta_time; uint32 attributes (bit 0 start, bit 1 end); uint32
+ * finger_id; uint32 x, y; uint32 diameter_x, diameter_y; uint32 rotation; uint32 reserved. */
+int display_touches(uint32_t *id, uint32_t *x, uint32_t *y, uint32_t *attr, int max);
+static void hid_GetTouchScreenState(Ctx *c) {
     memset((void *)(uintptr_t)A0, 0, 0x290);
     wr64(A0, (uint64_t)InterlockedIncrement64(&g_sampling));
+#ifdef PLAT_IOS
+    uint32_t id[16], x[16], y[16], attr[16];
+    int n = display_touches(id, x, y, attr, 16);
+    wr32(A0 + 8, (uint32_t)n);
+    for (int i = 0; i < n; i++) {
+        uint64_t t = A0 + 0x10 + (uint64_t)i * 0x28;
+        wr32(t + 8, attr[i]); wr32(t + 12, id[i]); wr32(t + 16, x[i]); wr32(t + 20, y[i]);
+        wr32(t + 24, 15); wr32(t + 28, 15);           /* a fingertip, as the console reports one */
+    }
+#endif
 }
 /* Motion: XInput pads have no sensor. The state written is that of a controller lying still, face up: no rotation,
  * identity attitude, gravity on -z (NOT VERIFIED on a console: the sign convention), attribute "connected". */

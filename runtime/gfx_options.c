@@ -256,6 +256,12 @@ static BOOL CALLBACK opt_load(PINIT_ONCE once, PVOID arg, PVOID *ctx) {
     int written = 0, unknown = 0;
     memset(o, 0, sizeof *o);
     o->renderer = 2; o->width = 1280; o->height = 720; o->scale = 1.0f; o->present = 5;      /* vsync = auto when the key is missing (track V session 14) */
+#ifdef PLAT_IOS
+    /* iPhone / iPad: handheld (the game reads the touch screen and makes 1280x720 render targets, not 1920x1080), and on a
+     * device with less than 5 GB of RAM (ios_main.m sets TOMO_LOWMEM) the low profile; graphics.ini still wins. */
+    o->handheld = 1;
+    if (getenv("TOMO_LOWMEM") && atoi(getenv("TOMO_LOWMEM"))) o->profile = 1;
+#endif
     opt_path(o->path);
     FILE *f = fopen(o->path, "rb");
     if (!f) {

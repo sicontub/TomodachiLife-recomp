@@ -644,8 +644,63 @@ int display_mouse(float *x, float *y, int *buttons) {
 static volatile LONG g_app_background;
 int display_app_background(void) { return g_app_background; }
 #endif
+#ifdef PLAT_IOS
+/* The touch screen (nnhid.c hid_GetTouchScreenState): SDL's fingers, kept here by the event watch and read by the game's
+ * thread. Positions are where the finger is on the 16:9 picture, in the console's 1280x720 space (the picture is centred
+ * in the window: outside it, the nearest edge). A finger that went up is reported once more with the end bit. */
+static SRWLOCK g_touch_lock = SRWLOCK_INIT;
+static struct { SDL_FingerID sdl; uint32_t id, x, y, attr; int live; } g_touch[16];
+static uint32_t g_touch_next;
+static void touch_pos(float fx, float fy, uint32_t *x, uint32_t *y) {
+    int ww = 0, wh = 0;
+    SDL_Window *w = SDL_GetKeyboardFocus() ? SDL_GetKeyboardFocus() : SDL_GetMouseFocus();
+    if (w) SDL_GetWindowSize(w, &ww, &wh);
+    float px = fx, py = fy;
+    if (ww > 0 && wh > 0) {
+        float aspect = (float)ww / (float)wh, pic = 16.0f / 9.0f;
+        if (aspect > pic) px = (fx - 0.5f) * aspect / pic + 0.5f;     /* bars left and right */
+        else if (aspect < pic) py = (fy - 0.5f) * pic / aspect + 0.5f; /* bars above and below */
+    }
+    px = px < 0 ? 0 : px > 1 ? 1 : px; py = py < 0 ? 0 : py > 1 ? 1 : py;
+    *x = (uint32_t)(px * 1279.0f + 0.5f); *y = (uint32_t)(py * 719.0f + 0.5f);
+}
+static void touch_event(const SDL_Event *e) {
+    if (e->type != SDL_EVENT_FINGER_DOWN && e->type != SDL_EVENT_FINGER_MOTION && e->type != SDL_EVENT_FINGER_UP && e->type != SDL_EVENT_FINGER_CANCELED) return;
+    AcquireSRWLockExclusive(&g_touch_lock);
+    int k = -1, free_k = -1;
+    for (int i = 0; i < 16; i++) {
+        if (g_touch[i].live && g_touch[i].sdl == e->tfinger.fingerID) k = i;
+        else if (!g_touch[i].live && free_k < 0) free_k = i;
+    }
+    if (e->type == SDL_EVENT_FINGER_DOWN && k < 0 && free_k >= 0) {
+        k = free_k;
+        g_touch[k].sdl = e->tfinger.fingerID; g_touch[k].id = g_touch_next++; g_touch[k].live = 1; g_touch[k].attr = 1;   /* start */
+    }
+    if (k >= 0) {
+        touch_pos(e->tfinger.x, e->tfinger.y, &g_touch[k].x, &g_touch[k].y);
+        if (e->type == SDL_EVENT_FINGER_UP || e->type == SDL_EVENT_FINGER_CANCELED) g_touch[k].attr |= 2;                  /* end */
+    }
+    ReleaseSRWLockExclusive(&g_touch_lock);
+}
+int display_touches(uint32_t *id, uint32_t *x, uint32_t *y, uint32_t *attr, int max) {
+    int n = 0;
+    AcquireSRWLockExclusive(&g_touch_lock);
+    for (int i = 0; i < 16 && n < max; i++) {
+        if (!g_touch[i].live) continue;
+        id[n] = g_touch[i].id; x[n] = g_touch[i].x; y[n] = g_touch[i].y; attr[n] = g_touch[i].attr;
+        n++;
+        if (g_touch[i].attr & 2) g_touch[i].live = 0;  /* reported with the end bit: gone */
+        else g_touch[i].attr = 0;                      /* the start bit only once */
+    }
+    ReleaseSRWLockExclusive(&g_touch_lock);
+    return n;
+}
+#endif
 static bool SDLCALL close_watch(void *user, SDL_Event *e) {
     (void)user;
+#ifdef PLAT_IOS
+    touch_event(e);
+#endif
 #ifdef __ANDROID__
     if (e->type == SDL_EVENT_WILL_ENTER_BACKGROUND) InterlockedExchange(&g_app_background, 1);
     if (e->type == SDL_EVENT_DID_ENTER_FOREGROUND) InterlockedExchange(&g_app_background, 0);
