@@ -4689,7 +4689,7 @@ static void android_background_hold(void) {
     V.surface = NULL;
     for (;;) {
         while (display_app_background()) { g_wd_beat = tk(); Sleep(50); }
-        if (SDL_Vulkan_CreateSurface((SDL_Window *)V.hwnd, V.instance, NULL, &V.surface)) break;
+        if (VK_CREATE_SURFACE((SDL_Window *)V.hwnd, V.instance, NULL, &V.surface)) break;
         g_wd_beat = tk(); Sleep(100);                  /* its new window is not there yet */
     }
     printf("nvn_vk: the app is back\n"); fflush(stdout);

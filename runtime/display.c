@@ -925,6 +925,11 @@ static void vsync_test_key(void) {
 }
 
 void hitch_init(void); void hitch_pacing(int on);      /* hitch.c: SSBU_HITCH */
+#ifdef PLAT_IOS
+static volatile LONG g_ios_window_wanted;
+int display_ios_window_wanted(void) { return g_ios_window_wanted != 0; }
+void display_ios_window_loop(void) { window_thread(NULL); }
+#endif
 static void pace_release_selftest(void);
 void display_init(void) {
     QueryPerformanceFrequency(&g_freq);
@@ -937,7 +942,11 @@ void display_init(void) {
      * SSBU_TIMER_PERIOD=<ms> (default 1; 0 = leave the system default). */
     { const char *e = getenv("SSBU_TIMER_PERIOD"); int ms = e ? atoi(e) : 1; if (ms > 0) { MMRESULT r = timeBeginPeriod((UINT)ms); printf("display: system timer period %d ms requested (%s)%c", ms, r == TIMERR_NOERROR ? "ok" : "refused", 10); } }
     hitch_init();
+#ifdef PLAT_IOS
+    InterlockedExchange(&g_ios_window_wanted, 1);    /* the main thread runs window_thread (ios_main.m): UIKit is main-thread only */
+#else
     CreateThread(NULL, 0, window_thread, NULL, 0, NULL);
+#endif
     while (!g_ready) Sleep(1);
     nvn_gl_start(g_hwnd);
     speed_init();

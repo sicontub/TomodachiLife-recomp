@@ -35,6 +35,18 @@
 #ifndef _WIN32
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>                         /* Linux build: the window is an SDL window; SDL makes the surface */
+#ifdef PLAT_IOS
+/* UIKit: SDL makes the surface's Metal view, which only the main thread may do (it runs the window loop, display.c) */
+typedef struct { SDL_Window *w; VkInstance in; const VkAllocationCallbacks *al; VkSurfaceKHR *out; bool ok; } VkSurfReq;
+static void SDLCALL vk_surface_main(void *u) { VkSurfReq *r = (VkSurfReq *)u; r->ok = SDL_Vulkan_CreateSurface(r->w, r->in, r->al, r->out); }
+static bool VK_CREATE_SURFACE(SDL_Window *w, VkInstance in, const VkAllocationCallbacks *al, VkSurfaceKHR *out) {
+    VkSurfReq r = {w, in, al, out, false};
+    if (!SDL_RunOnMainThread(vk_surface_main, &r, true)) return false;
+    return r.ok;
+}
+#else
+#define VK_CREATE_SURFACE SDL_Vulkan_CreateSurface
+#endif
 #endif
 #include "nvn_front.h"
 #include "gfx_options.h"
@@ -405,7 +417,7 @@ int nvn_vk_init(void *hwnd) {
     r = vkCreateWin32SurfaceKHR(V.instance, &si, NULL, &V.surface);
     if (r != VK_SUCCESS) vk_fatal("vkCreateWin32SurfaceKHR", r);
 #else
-    if (!SDL_Vulkan_CreateSurface((SDL_Window *)hwnd, V.instance, NULL, &V.surface)) { printf("nvn_vk: SDL_Vulkan_CreateSurface failed: %s\n", SDL_GetError()); fflush(stdout); ExitProcess(5); }
+    if (!VK_CREATE_SURFACE((SDL_Window *)hwnd, V.instance, NULL, &V.surface)) { printf("nvn_vk: SDL_Vulkan_CreateSurface failed: %s\n", SDL_GetError()); fflush(stdout); ExitProcess(5); }
 #endif
 
     /* device: discrete > integrated > virtual > other; needs one queue family with graphics + compute that can present to the window */

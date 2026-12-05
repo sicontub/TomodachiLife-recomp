@@ -66,6 +66,11 @@ static void memory_defaults(void) {
 /* The game's software keyboard (nnapplet.c kbd_run_dialog): a text alert, run modally on the main thread. Returns 1 with
  * the text in out (UTF-8), 0 when cancelled. */
 int ios_text_prompt(const char *info, const char *initial, int password, char *out, size_t cap) {
+    if (![NSThread isMainThread]) {                  /* the game's thread: the alert is made on the main thread (its window loop runs it) */
+        __block int r = 0;
+        dispatch_sync(dispatch_get_main_queue(), ^{ r = ios_text_prompt(info, initial, password, out, cap); });
+        return r;
+    }
     __block int done = 0, ok = 0;
     __block NSString *result = nil;
     UIWindow *win = nil;
@@ -129,6 +134,16 @@ static void vm_probe(void) {
     fflush(stdout);
 }
 
+#include <pthread.h>
+int display_ios_window_wanted(void);                  /* display.c */
+void display_ios_window_loop(void);
+static void *game_thread(void *arg) {
+    (void)arg;
+    int rc = tomo_main(2, __argv);
+    fflush(stdout);
+    exit(rc);
+}
+
 int SDL_main(int argc, char *argv[]) {
     (void)argc; (void)argv;
     @autoreleasepool {
@@ -176,5 +191,17 @@ int SDL_main(int argc, char *argv[]) {
         args[0] = prog; args[1] = elf_arg;
         __argc = 2; __argv = args;                   /* plat_posix.c's: what Windows' CRT gives (sdk.elf, the shader store find main.elf by it) */
     }
-    return tomo_main(2, __argv);
+    /* UIKit is main-thread only: SDL's window and its events must stay on this thread. So the game runs on a thread of its
+     * own, and this thread runs display.c's window loop once the game asks for the window (display_init). */
+    /* SDL takes the thread that starts its events (and video) for the main thread: start them here, before the game's
+     * thread does (nnpad_sdl.c's SDL_Init then only counts up) */
+    if (!SDL_Init(SDL_INIT_EVENTS | SDL_INIT_GAMEPAD | SDL_INIT_JOYSTICK)) printf("ios: SDL_Init: %s\n", SDL_GetError());
+    pthread_attr_t at;
+    pthread_t game;
+    pthread_attr_init(&at);
+    pthread_attr_setstacksize(&at, 16u << 20);
+    if (pthread_create(&game, &at, game_thread, NULL)) return stop("The game's thread cannot be started.");
+    while (!display_ios_window_wanted()) CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.01, true);
+    display_ios_window_loop();                       /* does not return */
+    return 0;
 }
