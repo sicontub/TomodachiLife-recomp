@@ -172,6 +172,36 @@ def moltenvk_framework(bin_dir):
     return out
 
 
+# This tree's runtime and lifter, laid out as scripts/stage.py does: the PC build's copies may be older (its lifter
+# then ignores RECOMP_GUEST_BASE), so these win over the stage step's
+REPO_PLAN = [('runtime', ''), ('tools/lifter', ''), ('tools/nro', 'ro_study'), ('tools/audit', 'tools_audit'), ('fighter_sdk', 'fighter_sdk')]
+
+
+def repo_top_names():
+    """The files the overlay puts at the top of the work folder: the stage step leaves them alone."""
+    return [f for src, dst in REPO_PLAN if not dst and os.path.isdir(os.path.join(REPO, src))
+            for f in os.listdir(os.path.join(REPO, src)) if os.path.isfile(os.path.join(REPO, src, f))]
+
+
+def overlay_repo(work):
+    """Copy this tree's sources over work where their content differs (unchanged files keep their time, so the
+    objects built from them are not compiled again)."""
+    import filecmp
+    n = 0
+    for src, dst in REPO_PLAN:
+        root_src = os.path.join(REPO, src)
+        for root, dirs, files in os.walk(root_src):
+            dirs[:] = [d for d in dirs if d != '__pycache__']
+            out = os.path.join(work, dst, os.path.relpath(root, root_src))
+            os.makedirs(out, exist_ok=True)
+            for f in files:
+                s_, d_ = os.path.join(root, f), os.path.join(out, f)
+                if not os.path.isfile(d_) or not filecmp.cmp(s_, d_, shallow=False):
+                    shutil.copy2(s_, d_)
+                    n += 1
+    return n
+
+
 # What the lifters write with the guest addresses in it: with --guest-base these come from relift(), not the PC build
 REBASED = ('gen_eh_o2', 'eh_tests.h', 'sdklift_gen.c', 'eh_main_tables.json')
 
@@ -180,7 +210,12 @@ def relift(work, env, jobs):
     """Lift main and the SDK again for env's RECOMP_GUEST_BASE (setup.py's tables, lift and sdk steps) unless work already
     holds that lift. gen_eh_o2 may be the stage step's link to the PC build's folder: only the link is removed, never the
     PC build's files."""
-    base = env['RECOMP_GUEST_BASE'] + ' ' + env['RECOMP_GUEST_STRIDE']
+    import hashlib
+    h = hashlib.sha1()
+    for n in ('recomp.py', 'recomp_eh.py', 'sdklift.py', 'gen_eh_tests.py'):   # a lift by another lifter is not reused
+        with open(os.path.join(work, n), 'rb') as f:
+            h.update(f.read())
+    base = env['RECOMP_GUEST_BASE'] + ' ' + env['RECOMP_GUEST_STRIDE'] + ' ' + h.hexdigest()[:12]
     gen, mark = os.path.join(work, 'gen_eh_o2'), os.path.join(work, 'guest_base.txt')
     done = os.path.isfile(mark) and open(mark).read().strip() == base
     if done and os.path.isdir(gen) and any(n.endswith('.c') for n in os.listdir(gen)):
@@ -232,8 +267,9 @@ def main():
     moltenvk_framework(bin_dir)
     work = os.path.join(OUT, 'work')
     if os.path.isdir(os.path.join(pc_work, 'gen_eh_o2')):
-        skip = REBASED if a.guest_base else ()
+        skip = set(REBASED if a.guest_base else ()) | set(repo_top_names())
         print('staged %d changed files into %s' % (android.stage(pc_work, work, skip), work), flush=True)
+        print('%d runtime and lifter files of this tree laid over them' % overlay_repo(work), flush=True)
         # the iOS sources of this tree, which a PC build's work folder may not have (and the stage step skips .m files)
         for n in ('ios_main.m', 'ios_rt.c'):
             shutil.copy2(os.path.join(REPO, 'runtime', n), os.path.join(work, n))
