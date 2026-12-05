@@ -58,7 +58,9 @@ sets options for the next start, one `NAME=value` per line, the same variables a
   addressing* entitlement (free Apple IDs, SideStore) iOS gives an app far less address space, and the app stops with
   `cannot map guest image at 0x7100000000`. Build with `--guest-base <address>` to place the game lower: the game is
   lifted again for that address in `build-ios/work` (about as long as the PC build's lift step), and the same address
-  is compiled into the app. The `vmprobe:` lines of `last_run.log` list the addresses the device can give.
+  is compiled into the app. `--guest-stride` (default 1 GB) packs main, the modules, the placeholders and the SDK
+  into about 4 GB. The `vmprobe:` lines of `last_run.log` list the addresses the device can give; on an iPhone SE
+  (2nd gen) with iOS 17.6, `--guest-base 0x700000000` lies in a 7.7 GB free area.
 - **The memory entitlements.** `build_ipa.py` asks for *increased memory limit* and *extended virtual addressing* when
   [ldid](https://github.com/ProcursusTeam/ldid) is installed. The installer keeps them only if your Apple ID allows
   them.

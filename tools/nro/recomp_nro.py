@@ -38,7 +38,7 @@ def _nro_config(path, base):
                 DYN_ENTRIES=[dyn[t] for t in (12, 13) if t in dyn])        # DT_INIT, DT_FINI: called by the loader only
 
 
-_DEFAULT_NRO_BASE = int(os.environ.get('RECOMP_GUEST_BASE') or '0x7100000000', 0) + 0x100000000   # runtime.h GUEST_NRO_BASE
+_DEFAULT_NRO_BASE = int(os.environ.get('RECOMP_GUEST_BASE') or '0x7100000000', 0) + int(os.environ.get('RECOMP_GUEST_STRIDE') or '0x100000000', 0)   # runtime.h GUEST_NRO_BASE
 ELF = os.environ.get('RECOMP_NRO', '')
 MODULE = os.environ.get('RECOMP_NRO_MODULE') or ''.join(ch if ch.isalnum() else '_' for ch in os.path.splitext(os.path.basename(ELF))[0])   # C name of the module's tables (build_plugins.py sets it)
 if ELF:

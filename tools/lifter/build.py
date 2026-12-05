@@ -49,6 +49,8 @@ PLAT_FLAGS += ['-target', 'arm64-apple-ios' + IOS_MIN, '-isysroot', IOS_SDK, '-D
 # RECOMP_GUEST_BASE: where main is mapped (runtime.h GUEST_BASE); set the same value for the lifters (recomp.py) and here
 GUEST_BASE_ENV = os.environ.get('RECOMP_GUEST_BASE', '')
 PLAT_FLAGS += ['-DGUEST_BASE=%#xULL' % int(GUEST_BASE_ENV, 0)] if GUEST_BASE_ENV else []
+GUEST_STRIDE_ENV = os.environ.get('RECOMP_GUEST_STRIDE', '')     # the distance between main, the modules, the placeholders and the SDK
+PLAT_FLAGS += ['-DGUEST_STRIDE=%#xULL' % int(GUEST_STRIDE_ENV, 0)] if GUEST_STRIDE_ENV else []
 PLAT_FLAGS += ['-mcx16'] if not TARGET_MACOS and not TARGET_IOS and not (TARGET_ANDROID and ANDROID_ABI != 'x86_64') else []
 CFLAGS = ['-c', '-O1', '-w', '-fno-strict-aliasing', '-I', HERE, '-I', GEN] + PLAT_FLAGS
 HOST_SOURCES = ['hostrt.c', 'boot.c', 'nnsdk.c', 'libcxx.c', 'os_threads.c', 'nvn_stub.c', 'nvn_gl.c', 'nvn_vk.c', 'mx_translate.c', 'tex_decode.c', 'nnfs.c', 'clib.c', 'nntime.c', 'nnhid.c', 'nnpad_sdl.c', 'nnpad_gca.c', 'display.c', 'nnpl.c', 'nnfontll.c', 'nnmovie.c', 'nnmisc.c', 'nnaudio.c', 'nnro.c', 'nnmovie_mf.c', 'nniostream.c', 'nncxxrt.c', 'nncxxlib.c', 'nnlibc2.c',
@@ -104,7 +106,7 @@ def cmd_compile(jobs, force):
         known = json.load(open(hpath))
     except (OSError, ValueError):
         known = {}
-    hh = hashlib.sha1(repr([os.environ.get(k, '') for k in ('RECOMP_CFLAGS', 'RECOMP_INLINE', 'RECOMP_OPT', 'RECOMP_TARGET', 'RECOMP_NOCRT', 'RECOMP_GUEST_BASE')]).encode())
+    hh = hashlib.sha1(repr([os.environ.get(k, '') for k in ('RECOMP_CFLAGS', 'RECOMP_INLINE', 'RECOMP_OPT', 'RECOMP_TARGET', 'RECOMP_NOCRT', 'RECOMP_GUEST_BASE', 'RECOMP_GUEST_STRIDE')]).encode())
     for h in GEN_HEADERS:
         with open(os.path.join(HERE, h), 'rb') as f:
             hh.update(f.read())

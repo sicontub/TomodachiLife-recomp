@@ -180,7 +180,7 @@ def relift(work, env, jobs):
     """Lift main and the SDK again for env's RECOMP_GUEST_BASE (setup.py's tables, lift and sdk steps) unless work already
     holds that lift. gen_eh_o2 may be the stage step's link to the PC build's folder: only the link is removed, never the
     PC build's files."""
-    base = env['RECOMP_GUEST_BASE']
+    base = env['RECOMP_GUEST_BASE'] + ' ' + env['RECOMP_GUEST_STRIDE']
     gen, mark = os.path.join(work, 'gen_eh_o2'), os.path.join(work, 'guest_base.txt')
     done = os.path.isfile(mark) and open(mark).read().strip() == base
     if done and os.path.isdir(gen) and any(n.endswith('.c') for n in os.listdir(gen)):
@@ -211,6 +211,9 @@ def main():
     ap.add_argument('--guest-base', default=os.environ.get('RECOMP_GUEST_BASE', ''),
                     help='where the game is mapped (hex), when iOS cannot give the console address 0x7100000000: the game '
                          'is lifted again for it in build-ios/work (about as long as the PC lift step)')
+    ap.add_argument('--guest-stride', default=os.environ.get('RECOMP_GUEST_STRIDE') or '0x40000000',
+                    help='with --guest-base: the distance between main, the modules, the placeholders and the SDK '
+                         '(default 1 GB, so the whole layout takes about 4 GB)')
     a = ap.parse_args()
     pc_work = os.path.join(os.path.abspath(a.pc_build), 'work')
     if not a.host_only and not os.path.isdir(os.path.join(pc_work, 'gen_eh_o2')):
@@ -254,6 +257,7 @@ def main():
     py = sys.executable
     if a.guest_base:
         env['RECOMP_GUEST_BASE'] = '%#x' % int(a.guest_base, 0)
+        env['RECOMP_GUEST_STRIDE'] = '%#x' % int(a.guest_stride, 0)
         relift(work, env, a.jobs)
     if not os.path.isfile(os.path.join(work, 'sdktest_data.h')):
         import install

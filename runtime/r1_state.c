@@ -926,7 +926,7 @@ static uint8_t *g_win1, *g_sh1, *g_sh1c, *g_sh2, *g_sh2c; static uint64_t g_wn1;
 static uint8_t *g_dc;
 static uint8_t *g_ns1, *g_ns2; static int is_nosim(uint8_t *a);
 #define WIN2 GUEST_BASE
-#define WN2 0x200000000ull
+#define WN2 (2 * GUEST_STRIDE)
 typedef struct { uint8_t *a; size_t n; uint8_t *b; } Extra;
 static Extra g_x[8192]; static int g_nx; static size_t g_xbytes;
 static double g_ms_s[4096], g_ms_r[4096], g_ms_scan[4096]; static size_t g_pg_s[4096], g_pg_r[4096]; static int g_nms, g_nmr;

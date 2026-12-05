@@ -13,10 +13,13 @@
 #ifndef GUEST_BASE
 #define GUEST_BASE 0x7100000000ULL
 #endif
-#define GUEST_NRO_BASE (GUEST_BASE + 0x100000000ULL)     /* 0x7200000000 at the Switch's base */
-#define GUEST_IMPORT_BASE (GUEST_BASE + 0x200000000ULL)  /* 0x7300000000: import placeholders */
-#define GUEST_HOSTFN_BASE (GUEST_BASE + 0x300000000ULL)  /* 0x7400000000: host function placeholders */
-#define GUEST_SDK_BASE (GUEST_BASE + 0x400000000ULL)     /* 0x7500000000: the system library (sdklift.py, sdklift_rt.c) */
+#ifndef GUEST_STRIDE                                     /* the distance between the areas below; 4 GB on the console */
+#define GUEST_STRIDE 0x100000000ULL                       /* (iOS without extended addressing: 1 GB, RECOMP_GUEST_STRIDE) */
+#endif
+#define GUEST_NRO_BASE (GUEST_BASE + GUEST_STRIDE)     /* 0x7200000000 at the Switch's base */
+#define GUEST_IMPORT_BASE (GUEST_BASE + 2 * GUEST_STRIDE)  /* 0x7300000000: import placeholders */
+#define GUEST_HOSTFN_BASE (GUEST_BASE + 3 * GUEST_STRIDE)  /* 0x7400000000: host function placeholders */
+#define GUEST_SDK_BASE (GUEST_BASE + 4 * GUEST_STRIDE)     /* 0x7500000000: the system library (sdklift.py, sdklift_rt.c) */
 
 typedef union {
     uint8_t b[16];

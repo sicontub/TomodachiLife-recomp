@@ -34,7 +34,7 @@
 
 #define NRO_BASE GUEST_NRO_BASE
 #define NRO_SLOT_SHIFT 21                      /* 2 MB */
-#define NRO_MAX_SLOTS 0x800                    /* up to IMPORT_BASE */
+#define NRO_MAX_SLOTS (GUEST_STRIDE >> NRO_SLOT_SHIFT)   /* up to IMPORT_BASE */
 
 #define RO_OK 0u
 #define RO_INVALID_NRO 0x816u                  /* module 22, description 4: the SDK's own magic check */
