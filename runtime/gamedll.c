@@ -94,7 +94,7 @@ int sky_site_midhook(Ctx *c, uint64_t addr);
 #undef fn_table_count
 #undef dyn_syms
 #undef dyn_sym_count
-const FnEntry (*game_fn_table_p)[];
+GUEST_TABLE_CONST FnEntry (*game_fn_table_p)[];      /* runtime.h: not const in a GUEST_PIC build */
 const int *game_fn_table_count_p;
 const DynSym (*game_dyn_syms_p)[];
 const int *game_dyn_sym_count_p;
@@ -117,7 +117,7 @@ __attribute__((constructor)) static void bind_game(void) {
     }
 #endif
     game_bind(&h, &t);
-    game_fn_table_p = (const FnEntry (*)[])t.table;
+    game_fn_table_p = (GUEST_TABLE_CONST FnEntry (*)[])t.table;
     game_fn_table_count_p = t.table_count;
     game_dyn_syms_p = (const DynSym (*)[])t.syms;
     game_dyn_sym_count_p = t.sym_count;

@@ -316,7 +316,7 @@ static void sky_sites_add(HMODULE m, const char *what) {
 }
 static void sky_sites_init(void) {               /* the game DLL the exe was linked against (RECOMP_DLL), whatever its name */
     static volatile LONG done;
-    extern const FnEntry (*game_fn_table_p)[];   /* gamedll.c: the DLL's fn_table */
+    extern GUEST_TABLE_CONST FnEntry (*game_fn_table_p)[];   /* gamedll.c: the DLL's fn_table */
     if (InterlockedExchange(&done, 1)) return;
     HMODULE gm = NULL;
     char name[MAX_PATH] = "the game DLL";

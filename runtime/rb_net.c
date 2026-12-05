@@ -26,6 +26,12 @@
 #include <sys/stat.h>
 #endif
 #include "rb.h"
+#ifdef GUEST_PIC                                 /* runtime.h's guest base, which this file does not include */
+extern uint64_t game_guest_base;
+#define GUEST_BASE game_guest_base
+#elif !defined(GUEST_BASE)
+#define GUEST_BASE 0x7100000000ULL
+#endif
 #include "rb_input.c"
 #include "rb_wire.c"
 #include "rb_timesync.c"
