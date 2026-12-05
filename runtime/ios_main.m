@@ -87,6 +87,48 @@ int ios_text_prompt(const char *info, const char *initial, int password, char *o
     return ok;
 }
 
+/* The address space iOS gives the app (TOMO_VMPROBE, on by default for now): the game's image wants a fixed address
+ * (hostrt.h GUEST_BASE), and without the extended-virtual-addressing entitlement iOS keeps apps far lower than the
+ * Switch's 0x7100000000. Logged: the largest reservation that succeeds, the free gaps of 256 MB or more, and which
+ * candidate fixed addresses can be reserved, to choose the base an iOS build lifts the game at. */
+#include <mach/mach.h>
+#include <sys/mman.h>
+static void vm_probe(void) {
+    const char *e = getenv("TOMO_VMPROBE");
+    if (e && !atoi(e)) return;
+    uint64_t lo = 0, hi = 256ull << 30;                /* largest single reservation, to 1 MB */
+    while (hi - lo > (1ull << 20)) {
+        uint64_t mid = lo + (hi - lo) / 2;
+        void *p = mmap(NULL, mid, PROT_NONE, MAP_PRIVATE | MAP_ANON, -1, 0);
+        if (p != MAP_FAILED) { munmap(p, mid); lo = mid; } else hi = mid;
+    }
+    printf("vmprobe: largest reservation %.2f GB\n", lo / 1073741824.0);
+    vm_address_t a = 0, prev_end = 0;
+    for (;;) {
+        vm_size_t sz = 0;
+        natural_t depth = 0;
+        vm_region_submap_info_data_64_t info;
+        mach_msg_type_number_t cnt = VM_REGION_SUBMAP_INFO_COUNT_64;
+        if (vm_region_recurse_64(mach_task_self(), &a, &sz, &depth, (vm_region_recurse_info_t)&info, &cnt) != KERN_SUCCESS) break;
+        if (prev_end && a - prev_end >= (256ull << 20))
+            printf("vmprobe: free 0x%llx..0x%llx (%.2f GB)\n", (unsigned long long)prev_end, (unsigned long long)a, (a - prev_end) / 1073741824.0);
+        prev_end = a + sz;
+        a += sz;
+    }
+    printf("vmprobe: last mapping ends at 0x%llx\n", (unsigned long long)prev_end);
+    static const uint64_t cand[] = {0x100000000ull, 0x200000000ull, 0x280000000ull, 0x300000000ull, 0x400000000ull, 0x600000000ull,
+                                    0x800000000ull, 0xc00000000ull, 0xf00000000ull, 0x1000000000ull, 0x7100000000ull};
+    for (size_t i = 0; i < sizeof cand / sizeof *cand; i++)
+        for (uint64_t size = 1ull << 30; size <= (8ull << 30); size <<= 1) {
+            void *p = mmap((void *)(uintptr_t)cand[i], size, PROT_NONE, MAP_PRIVATE | MAP_ANON, -1, 0);
+            int at = p == (void *)(uintptr_t)cand[i];
+            if (p != MAP_FAILED) munmap(p, size);
+            if (!at) { printf("vmprobe: 0x%llx: %s at %llu GB\n", (unsigned long long)cand[i], size == (1ull << 30) ? "NOT reservable" : "stops", (unsigned long long)(size >> 30)); break; }
+            if (size == (8ull << 30)) printf("vmprobe: 0x%llx: 8 GB reservable\n", (unsigned long long)cand[i]);
+        }
+    fflush(stdout);
+}
+
 int SDL_main(int argc, char *argv[]) {
     (void)argc; (void)argv;
     @autoreleasepool {
@@ -101,6 +143,7 @@ int SDL_main(int argc, char *argv[]) {
         setvbuf(stdout, NULL, _IOLBF, 0);
         load_env(docs);
         memory_defaults();
+        vm_probe();
         snprintf(base, sizeof base, "%s/TomodachiLife", docs);
         mkdir(base, 0755);
         snprintf(elf, sizeof elf, "%s/game/main.elf", base);
