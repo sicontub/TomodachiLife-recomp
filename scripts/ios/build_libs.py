@@ -51,10 +51,11 @@ def win_llvm_bin():
 def win_cmake_ninja():
     """Windows: CMake and Ninja from PyPI into deps/pytools (no installer, no admin rights)."""
     d = os.path.join(DEPS, 'pytools')
-    cm, nj = os.path.join(d, 'cmake', 'data', 'bin', 'cmake.exe'), os.path.join(d, 'ninja', 'data', 'bin', 'ninja.exe')
-    if not (os.path.isfile(cm) and os.path.isfile(nj)):
+    cm = os.path.join(d, 'cmake', 'data', 'bin', 'cmake.exe')
+    nj = [os.path.join(d, 'ninja', 'data', 'bin'), os.path.join(d, 'bin')]      # (the ninja 1.13 wheel puts it in bin\)
+    if not (os.path.isfile(cm) and any(os.path.isfile(os.path.join(x, 'ninja.exe')) for x in nj)):
         subprocess.run([sys.executable, '-m', 'pip', 'install', '--disable-pip-version-check', '--target', d, 'cmake', 'ninja'], check=True)
-    return os.path.dirname(cm), os.path.dirname(nj)
+    return [os.path.dirname(cm)] + nj
 
 
 TOOL_DIRS = []                                                        # searched before PATH (Windows: the downloaded tools)
@@ -137,8 +138,17 @@ def sdl3_framework(src, sdk, clang, clangxx, bin_dir):
     subprocess.run([tool('cmake'), '-S', src, '-B', b, '-G', 'Ninja', '-DCMAKE_MAKE_PROGRAM=' + tool('ninja'),
                     '-DCMAKE_TOOLCHAIN_FILE=' + toolchain_file(sdk, clang, clangxx),
                     '-DCMAKE_BUILD_TYPE=Release', '-DSDL_SHARED=ON', '-DSDL_STATIC=OFF', '-DSDL_TESTS=OFF', '-DSDL_EXAMPLES=OFF',
-                    '-DSDL_FRAMEWORK=ON', '-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld ' + rt_object(sdk, clang).replace('\\', '/')],
+                    '-DSDL_FRAMEWORK=ON', '-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld "%s"' % rt_object(sdk, clang).replace('\\', '/')],
                    check=True, stdout=subprocess.DEVNULL)
+    # CMake 4 on a Windows host writes self-referencing aliases for the framework ("build SDL3.framework/SDL3: phony
+    # SDL3.framework/SDL3"), which ninja refuses (multiple rules generate it): they are dropped
+    nf = os.path.join(b, 'build.ninja')
+    with open(nf, encoding='utf-8', errors='surrogateescape') as f:
+        lines = f.read().split('\n')
+    keep = [l for l in lines if not (l.startswith('build ') and ': phony ' in l and l[6:].split(': phony ', 1)[0].strip() == l.split(': phony ', 1)[1].strip())]
+    if len(keep) != len(lines):
+        with open(nf, 'w', encoding='utf-8', errors='surrogateescape', newline='\n') as f:
+            f.write('\n'.join(keep))
     subprocess.run([tool('cmake'), '--build', b], check=True, stdout=subprocess.DEVNULL)
     shutil.copytree(os.path.join(b, 'SDL3.framework'), out, dirs_exist_ok=True)
     # found through the app's rpath (@executable_path/Frameworks), not the folder it was built in
@@ -172,7 +182,7 @@ def main():
     if not a.host_only and not os.path.isdir(os.path.join(pc_work, 'gen_eh_o2')):
         sys.exit('no lifted code in %s: run scripts/setup.py first (or give --pc-build)' % pc_work)
     if os.name == 'nt':
-        TOOL_DIRS.extend([win_llvm_bin(), *win_cmake_ninja()])
+        TOOL_DIRS.extend([win_llvm_bin()] + win_cmake_ninja())
     clang = tool('clang', *['clang-%d' % v for v in range(22, 14, -1)])
     clangxx = tool('clang++', *['clang++-%d' % v for v in range(22, 14, -1)])
     tool('ld64.lld', *['ld64.lld-%d' % v for v in range(22, 14, -1)])
