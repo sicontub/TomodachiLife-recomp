@@ -17,19 +17,19 @@ own PC.
   controller works too.
   Memory is the open question (see *Known limits*).
 - **The PC:** a finished Windows or Linux build of this project (`scripts/setup.py`, or the folder the Windows
-  installer made). On Windows you also need **WSL** with Ubuntu:
-  `sudo apt install clang lld llvm cmake ninja-build python3`
+  installer made). On Windows nothing else is needed: the script downloads LLVM 19 and CMake + Ninja into `deps\` once
+  (no admin rights, no WSL). On Linux: `sudo apt install clang lld llvm cmake ninja-build python3`
 - **An installer:** [SideStore](https://sidestore.io) or [AltStore](https://altstore.io), which signs the app with your
   Apple ID when it installs it.
 
 ## Build the app (on the PC)
 
-In WSL (Windows) or a Linux terminal, in this repository's folder. On Windows, your PC build is under `/mnt/c/...`,
-for example `/mnt/c/Games/TomodachiLife/build`:
+In this repository's folder, with the PC build's folder (on Windows, the installer's `deps\python\python.exe` works as
+`python`):
 
 ```bash
-python3 scripts/ios/build_libs.py --pc-build /mnt/c/Games/TomodachiLife/build
-python3 scripts/ios/build_ipa.py --push /mnt/c/Games/TomodachiLife/build
+python scripts/ios/build_libs.py --pc-build C:\Games\TomodachiLife\build
+python scripts/ios/build_ipa.py --push C:\Games\TomodachiLife\build
 ```
 
 The first command downloads what it needs once (an iPhoneOS SDK, SDL's source, MoltenVK; each is checked against a

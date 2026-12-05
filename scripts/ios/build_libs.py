@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """The iPhone / iPad app's binaries, made on a PC from a finished PC build (scripts/setup.py): the game library
 tomodachi_game.dylib (the lifted code the PC build made, compiled again for iOS) and the runtime, the app's executable
-TomodachiLife, with clang + ld64.lld and an iPhoneOS SDK. No Mac and no Xcode: run it on Linux, or on Windows in WSL
-(Ubuntu: sudo apt install clang lld llvm cmake ninja-build python3). scripts/ios/build_ipa.py packs the result.
+TomodachiLife, with clang + ld64.lld and an iPhoneOS SDK. No Mac and no Xcode. On Windows it runs as it is, with the
+installer's Python: it downloads LLVM 19 (clang, ld64.lld) and CMake + Ninja (from PyPI) into deps/ once. On Linux it
+takes the system's (Ubuntu: sudo apt install clang lld llvm cmake ninja-build python3). scripts/ios/build_ipa.py packs
+the result.
 
     python3 scripts/ios/build_libs.py [--pc-build <build folder>] [--jobs N] [--host-only]
 
@@ -11,7 +13,7 @@ bin/ (TomodachiLife, tomodachi_game.dylib, SDL3.framework, MoltenVK.framework). 
 in deps/: the iPhoneOS SDK (theos/sdks), SDL's source (built as SDL3.framework), MoltenVK (Vulkan on Metal, the Khronos
 release), Vulkan-Headers and Dear ImGui (as the installer gets them). Each download is checked against a fixed SHA-256.
 
-The PC build may be a Windows one: in WSL, give it as /mnt/c/Games/TomodachiLife/build (the lifted C is plain C).
+The PC build may be a Windows one, used from WSL as /mnt/c/Games/TomodachiLife/build (the lifted C is plain C).
 """
 import argparse
 import hashlib
@@ -29,12 +31,41 @@ DEPS = os.path.join(REPO, 'deps')
 IOS_MIN = '15.0'                                                      # iPhone 6s / SE (1st gen) and later; iPad 5th gen and later
 IOS_SDK = ('https://github.com/theos/sdks/releases/download/master-146e41f/iPhoneOS16.5.sdk.tar.xz',
            '5e0fd3f01266cce4ce012d4a99b38eb56578fca40d09edc81cd83dee958202fb', 'iPhoneOS16.5.sdk')
+WIN_LLVM = ('https://github.com/llvm/llvm-project/releases/download/llvmorg-19.1.7/clang+llvm-19.1.7-x86_64-pc-windows-msvc.tar.xz',
+            'b4557b4f012161f56a2f5d9e877ab9635cafd7a08f7affe14829bd60c9d357f0', 'clang+llvm-19.1.7-x86_64-pc-windows-msvc')
 MOLTENVK = ('https://github.com/KhronosGroup/MoltenVK/releases/download/v1.4.0/MoltenVK-ios.tar',
             '7da86f3cfb7df7a8c13d76ed1b855283bce552573ae476c040090f4859c8cbfe')
 
 
+def win_llvm_bin():
+    """Windows: deps/<LLVM 19>/bin, downloaded once (the installer's LLVM 9 is too old for Mach-O linking)."""
+    url, sha, name = WIN_LLVM
+    d = os.path.join(DEPS, name, 'bin')
+    if not os.path.isfile(os.path.join(d, 'ld64.lld.exe')):
+        print('LLVM 19 for the iOS build (about 850 MB, once) ...', flush=True)
+        with tarfile.open(fetch_checked(url, sha, os.path.basename(url))) as t:
+            t.extractall(DEPS)
+    return d
+
+
+def win_cmake_ninja():
+    """Windows: CMake and Ninja from PyPI into deps/pytools (no installer, no admin rights)."""
+    d = os.path.join(DEPS, 'pytools')
+    cm, nj = os.path.join(d, 'cmake', 'data', 'bin', 'cmake.exe'), os.path.join(d, 'ninja', 'data', 'bin', 'ninja.exe')
+    if not (os.path.isfile(cm) and os.path.isfile(nj)):
+        subprocess.run([sys.executable, '-m', 'pip', 'install', '--disable-pip-version-check', '--target', d, 'cmake', 'ninja'], check=True)
+    return os.path.dirname(cm), os.path.dirname(nj)
+
+
+TOOL_DIRS = []                                                        # searched before PATH (Windows: the downloaded tools)
+
+
 def tool(*names):
     for n in names:
+        for d in TOOL_DIRS:
+            for ext in ('.exe', ''):
+                if os.path.isfile(os.path.join(d, n + ext)):
+                    return os.path.join(d, n + ext)
         p = shutil.which(n)
         if p:
             return p
@@ -73,6 +104,7 @@ def toolchain_file(sdk, clang, clangxx):
     llvm = lambda n: tool('llvm-' + n, *['llvm-%s-%d' % (n, v) for v in range(22, 14, -1)])
     p = os.path.join(OUT, 'ios.toolchain.cmake')
     os.makedirs(OUT, exist_ok=True)
+    sdk, clang, clangxx = (x.replace('\\', '/') for x in (sdk, clang, clangxx))
     with open(p, 'w', newline='\n') as f:
         f.write('\n'.join([
             'set(CMAKE_SYSTEM_NAME iOS)', 'set(CMAKE_SYSTEM_PROCESSOR arm64)', 'set(CMAKE_OSX_ARCHITECTURES arm64)',
@@ -80,8 +112,8 @@ def toolchain_file(sdk, clang, clangxx):
             'set(CMAKE_C_COMPILER "%s")' % clang, 'set(CMAKE_CXX_COMPILER "%s")' % clangxx, 'set(CMAKE_OBJC_COMPILER "%s")' % clang,
             'set(CMAKE_C_COMPILER_TARGET arm64-apple-ios%s)' % IOS_MIN, 'set(CMAKE_CXX_COMPILER_TARGET arm64-apple-ios%s)' % IOS_MIN,
             'set(CMAKE_OBJC_COMPILER_TARGET arm64-apple-ios%s)' % IOS_MIN,
-            'set(CMAKE_AR "%s")' % llvm('ar'), 'set(CMAKE_RANLIB "%s")' % llvm('ranlib'),
-            'set(CMAKE_INSTALL_NAME_TOOL "%s")' % llvm('install-name-tool'),
+            'set(CMAKE_AR "%s")' % llvm('ar').replace('\\', '/'), 'set(CMAKE_RANLIB "%s")' % llvm('ranlib').replace('\\', '/'),
+            'set(CMAKE_INSTALL_NAME_TOOL "%s")' % llvm('install-name-tool').replace('\\', '/'),
             'set(CMAKE_EXE_LINKER_FLAGS_INIT "-fuse-ld=lld")', 'set(CMAKE_SHARED_LINKER_FLAGS_INIT "-fuse-ld=lld")',   # (its own checks link too)
             'set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)', '']))
     return p
@@ -102,9 +134,10 @@ def sdl3_framework(src, sdk, clang, clangxx, bin_dir):
     b = os.path.join(OUT, 'sdl3-build')
     shutil.rmtree(b, ignore_errors=True)
     print('building SDL3.framework for iOS ...', flush=True)
-    subprocess.run([tool('cmake'), '-S', src, '-B', b, '-G', 'Ninja', '-DCMAKE_TOOLCHAIN_FILE=' + toolchain_file(sdk, clang, clangxx),
+    subprocess.run([tool('cmake'), '-S', src, '-B', b, '-G', 'Ninja', '-DCMAKE_MAKE_PROGRAM=' + tool('ninja'),
+                    '-DCMAKE_TOOLCHAIN_FILE=' + toolchain_file(sdk, clang, clangxx),
                     '-DCMAKE_BUILD_TYPE=Release', '-DSDL_SHARED=ON', '-DSDL_STATIC=OFF', '-DSDL_TESTS=OFF', '-DSDL_EXAMPLES=OFF',
-                    '-DSDL_FRAMEWORK=ON', '-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld ' + rt_object(sdk, clang)],
+                    '-DSDL_FRAMEWORK=ON', '-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld ' + rt_object(sdk, clang).replace('\\', '/')],
                    check=True, stdout=subprocess.DEVNULL)
     subprocess.run([tool('cmake'), '--build', b], check=True, stdout=subprocess.DEVNULL)
     shutil.copytree(os.path.join(b, 'SDL3.framework'), out, dirs_exist_ok=True)
@@ -138,6 +171,8 @@ def main():
     pc_work = os.path.join(os.path.abspath(a.pc_build), 'work')
     if not a.host_only and not os.path.isdir(os.path.join(pc_work, 'gen_eh_o2')):
         sys.exit('no lifted code in %s: run scripts/setup.py first (or give --pc-build)' % pc_work)
+    if os.name == 'nt':
+        TOOL_DIRS.extend([win_llvm_bin(), *win_cmake_ninja()])
     clang = tool('clang', *['clang-%d' % v for v in range(22, 14, -1)])
     clangxx = tool('clang++', *['clang++-%d' % v for v in range(22, 14, -1)])
     tool('ld64.lld', *['ld64.lld-%d' % v for v in range(22, 14, -1)])
