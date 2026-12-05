@@ -159,6 +159,11 @@ int SDL_main(int argc, char *argv[]) {
         snprintf(p, sizeof p, "%s/userdata", base); mkdir(p, 0755); setenv("SSBU_USERDATA", p, 1);
         snprintf(p, sizeof p, "%s/mods", base); mkdir(p, 0755); setenv("TOMO_MODS", p, 0);
         setenv("SSBU_RENDERER", "vk", 1);             /* Vulkan through MoltenVK (the OpenGL renderer is desktop only) */
+        {   /* SDL's UIKit Vulkan loader looks for libvulkan.dylib only: name the MoltenVK framework in the app (its hint) */
+            NSString *mvk = [[[NSBundle mainBundle] privateFrameworksPath] stringByAppendingPathComponent:@"MoltenVK.framework/MoltenVK"];
+            setenv("SDL_VULKAN_LIBRARY", mvk.fileSystemRepresentation, 0);
+            printf("ios: Vulkan library %s%s\n", getenv("SDL_VULKAN_LIBRARY"), access(getenv("SDL_VULKAN_LIBRARY"), R_OK) ? " (NOT found)" : "");
+        }
         setenv("SSBU_OS_CONSOLE_CORES", "1", 0);
         snprintf(p, sizeof p, "%s/cache", caches); mkdir(p, 0755);
         snprintf(p, sizeof p, "%s/config", caches); mkdir(p, 0755);
