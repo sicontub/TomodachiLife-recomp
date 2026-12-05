@@ -14,7 +14,7 @@
 
 typedef struct { uint64_t addr; void (*fn)(Ctx *); const char *name; } SdkFn;
 #ifdef SDKLIFT_GEN
-extern const SdkFn sdk_fns[];             /* sorted by address */
+extern GUEST_TABLE_CONST SdkFn sdk_fns[];             /* sorted by address */
 extern const int sdk_fn_count;
 extern const char *const sdk_host_names[];
 extern const int sdk_host_name_count;

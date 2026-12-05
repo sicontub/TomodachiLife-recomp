@@ -29,6 +29,12 @@ void sdk_longjmp(Ctx *c) {
     longjmp(r->host, 1);
 }
 
+#ifdef GUEST_PIC
+void game_data_rebase(int64_t d) {                       /* game_shim.c game_rebase: sdklift_gen.c's table is not const */
+    for (int i = 0; i < sdk_fn_count; i++) ((SdkFn *)sdk_fns)[i].addr += (uint64_t)d;
+}
+#endif
+
 #ifdef GAME_NOCRT
 /* without the C runtime: the one symbol the compiler expects it to define when floating point is used (MSVC ABI) */
 int _fltused = 0x9875;
@@ -50,7 +56,9 @@ __declspec(dllexport) void game_data_bind(const GameDataHost *h, GameData *d) {
     d->sdk_host_name_tab = sdk_host_names;
     d->sdk_host_name_n = sdk_host_name_count;
     d->eh_vec_tab = eh_vecs;
-    d->eh_vec_n = (int)(sizeof eh_vecs / sizeof eh_vecs[0]);
     d->eh_fn_vec_tab = eh_fn_vecs;
+#ifndef GUEST_PIC                                /* the self-test vectors hold the lift's addresses: not run in a PIC build */
+    d->eh_vec_n = (int)(sizeof eh_vecs / sizeof eh_vecs[0]);
     d->eh_fn_vec_n = (int)(sizeof eh_fn_vecs / sizeof eh_fn_vecs[0]);
+#endif
 }

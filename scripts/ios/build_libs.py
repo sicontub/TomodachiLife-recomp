@@ -202,12 +202,12 @@ def overlay_repo(work):
     return n
 
 
-# What the lifters write with the guest addresses in it: with --guest-base these come from relift(), not the PC build
+# What the lifters write with the guest addresses in it: the iOS build lifts its own (relift()), not the PC build's
 REBASED = ('gen_eh_o2', 'eh_tests.h', 'sdklift_gen.c', 'eh_main_tables.json')
 
 
 def relift(work, env, jobs):
-    """Lift main and the SDK again for env's RECOMP_GUEST_BASE (setup.py's tables, lift and sdk steps) unless work already
+    """Lift main and the SDK again for the iOS layout (setup.py's tables, lift and sdk steps) unless work already
     holds that lift. gen_eh_o2 may be the stage step's link to the PC build's folder: only the link is removed, never the
     PC build's files."""
     import hashlib
@@ -215,7 +215,7 @@ def relift(work, env, jobs):
     for n in ('recomp.py', 'recomp_eh.py', 'sdklift.py', 'gen_eh_tests.py'):   # a lift by another lifter is not reused
         with open(os.path.join(work, n), 'rb') as f:
             h.update(f.read())
-    base = env['RECOMP_GUEST_BASE'] + ' ' + env['RECOMP_GUEST_STRIDE'] + ' ' + h.hexdigest()[:12]
+    base = ('pic' if env.get('RECOMP_PIC') else env['RECOMP_GUEST_BASE']) + ' ' + env['RECOMP_GUEST_STRIDE'] + ' ' + h.hexdigest()[:12]
     gen, mark = os.path.join(work, 'gen_eh_o2'), os.path.join(work, 'guest_base.txt')
     done = os.path.isfile(mark) and open(mark).read().strip() == base
     if done and os.path.isdir(gen) and any(n.endswith('.c') for n in os.listdir(gen)):
@@ -244,11 +244,11 @@ def main():
     ap.add_argument('--jobs', type=int, default=max(1, (os.cpu_count() or 8) - 2))
     ap.add_argument('--host-only', action='store_true', help='only the app executable (the game library is not compiled again)')
     ap.add_argument('--guest-base', default=os.environ.get('RECOMP_GUEST_BASE', ''),
-                    help='where the game is mapped (hex), when iOS cannot give the console address 0x7100000000: the game '
-                         'is lifted again for it in build-ios/work (about as long as the PC lift step)')
-    ap.add_argument('--guest-stride', default=os.environ.get('RECOMP_GUEST_STRIDE') or '0x40000000',
-                    help='with --guest-base: the distance between main, the modules, the placeholders and the SDK '
-                         '(default 1 GB, so the whole layout takes about 4 GB)')
+                    help='a fixed address for the game (hex) instead of one chosen at start-up. iOS moves its free address '
+                         'space on every launch, so the default is a position-independent lift (RECOMP_PIC, tools/lifter/pic.py)')
+    ap.add_argument('--guest-stride', default=os.environ.get('RECOMP_GUEST_STRIDE') or '0x10000000',
+                    help='the distance between main, the modules, the placeholders and the SDK (default 256 MB: about '
+                         '1 GB of address space in all)')
     a = ap.parse_args()
     pc_work = os.path.join(os.path.abspath(a.pc_build), 'work')
     if not a.host_only and not os.path.isdir(os.path.join(pc_work, 'gen_eh_o2')):
@@ -267,7 +267,7 @@ def main():
     moltenvk_framework(bin_dir)
     work = os.path.join(OUT, 'work')
     if os.path.isdir(os.path.join(pc_work, 'gen_eh_o2')):
-        skip = set(REBASED if a.guest_base else ()) | set(repo_top_names())
+        skip = set(REBASED) | set(repo_top_names())
         print('staged %d changed files into %s' % (android.stage(pc_work, work, skip), work), flush=True)
         print('%d runtime and lifter files of this tree laid over them' % overlay_repo(work), flush=True)
         # the iOS sources of this tree, which a PC build's work folder may not have (and the stage step skips .m files)
@@ -291,9 +291,14 @@ def main():
         import json
         env['RECOMP_BIN'] = os.path.join(os.path.abspath(a.pc_build), 'binaries', json.load(open(state)).get('game_version', '1.0.0'))
     py = sys.executable
+    # the game lifted for iOS in build-ios/work (about as long as the PC build's lift step): position-independent, or at
+    # --guest-base. Both the lifters and build.py read these.
+    env['RECOMP_GUEST_STRIDE'] = '%#x' % int(a.guest_stride, 0)
     if a.guest_base:
         env['RECOMP_GUEST_BASE'] = '%#x' % int(a.guest_base, 0)
-        env['RECOMP_GUEST_STRIDE'] = '%#x' % int(a.guest_stride, 0)
+    else:
+        env['RECOMP_PIC'] = '1'
+    if not a.host_only:
         relift(work, env, a.jobs)
     if not os.path.isfile(os.path.join(work, 'sdktest_data.h')):
         import install

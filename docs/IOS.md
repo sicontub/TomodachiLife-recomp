@@ -55,12 +55,12 @@ sets options for the next start, one `NAME=value` per line, the same variables a
   may use at every start, and sets `TOMO_LOWMEM=1` on devices with less than 5 GB, which selects the low graphics
   profile (`profile = low`: half resolution scale). Lowering the game's use further is the next part of the work.
 - **Where the game is mapped.** On the console the game lives at address `0x7100000000`. Without the *extended virtual
-  addressing* entitlement (free Apple IDs, SideStore) iOS gives an app far less address space, and the app stops with
-  `cannot map guest image at 0x7100000000`. Build with `--guest-base <address>` to place the game lower: the game is
-  lifted again for that address in `build-ios/work` (about as long as the PC build's lift step), and the same address
-  is compiled into the app. `--guest-stride` (default 1 GB) packs main, the modules, the placeholders and the SDK
-  into about 4 GB. The `vmprobe:` lines of `last_run.log` list the addresses the device can give; on an iPhone SE
-  (2nd gen) with iOS 17.6, `--guest-base 0x700000000` lies in a 7.7 GB free area.
+  addressing* entitlement (free Apple IDs, SideStore) iOS gives an app far less address space, and moves its free part
+  on every launch. So `build_libs.py` lifts the game position-independent (`RECOMP_PIC`, `tools/lifter/pic.py`): the
+  lifted code names guest addresses as `GUEST_BASE + offset`, and the app reserves about 1 GB where the system has room
+  when it starts (`gamedll.c`, `plat_guest_arena`). `last_run.log` names the address it got. The lift is made again in
+  `build-ios/work` (about as long as the PC build's lift step). `--guest-base <address>` makes a fixed-address build
+  instead; the `vmprobe:` lines of the log list the free areas of that launch.
 - **The memory entitlements.** `build_ipa.py` asks for *increased memory limit* and *extended virtual addressing* when
   [ldid](https://github.com/ProcursusTeam/ldid) is installed. The installer keeps them only if your Apple ID allows
   them.

@@ -2,11 +2,18 @@
  * Everything of game_shim.c, plus what the exception unwinder needs from main: the resume table, and the host's
  * nro_catch_call for the functions that have a catch handler. The host finds game_eh_bind with GetProcAddress
  * (nncxxrt.c), so an exe works with either kind of DLL. */
+#define GAME_SHIM_EH 1
 #include "game_shim.c"
 
 typedef struct { uint64_t lp; void (*fn)(Ctx *, uint64_t); } NroResume;
-extern const NroResume resume_table_main[];
+extern GUEST_TABLE_CONST NroResume resume_table_main[];
 extern const int resume_count_main;
+
+#ifdef GUEST_PIC
+static void rebase_resume(int64_t d) {
+    for (int i = 0; i < resume_count_main; i++) ((NroResume *)resume_table_main)[i].lp += (uint64_t)d;
+}
+#endif
 
 static void (*host_catch_call)(Ctx *, void (*)(Ctx *, uint64_t));
 void nro_catch_call(Ctx *c, void (*body)(Ctx *, uint64_t)) { host_catch_call(c, body); }

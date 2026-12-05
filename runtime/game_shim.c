@@ -49,3 +49,22 @@ __declspec(dllexport) void game_bind(const GameHost *h, GameTables *t) {
     t->dyn_syms = dyn_syms;
     t->dyn_sym_count = &dyn_sym_count;
 }
+
+#ifdef GUEST_PIC
+/* runtime.h GUEST_PIC: the base of the guest address space, chosen by the exe at start-up (gamedll.c) before any guest
+ * code runs. The tables below were generated with the lift's base (GUEST_LIFT_BASE) and are moved with it. */
+__declspec(dllexport) uint64_t game_guest_base = GUEST_LIFT_BASE;
+void game_data_rebase(int64_t d);                        /* game_data.c: the lifted SDK's function table */
+#ifdef GAME_SHIM_EH
+static void rebase_resume(int64_t d);                    /* game_shim_eh.c: the landing pad table */
+#endif
+__declspec(dllexport) void game_rebase(uint64_t base) {
+    int64_t d = (int64_t)(base - game_guest_base);
+    game_guest_base = base;
+    for (int i = 0; i < fn_table_count; i++) ((FnEntry *)fn_table)[i].addr += (uint64_t)d;   /* not const in a PIC build */
+    game_data_rebase(d);
+#ifdef GAME_SHIM_EH
+    rebase_resume(d);
+#endif
+}
+#endif

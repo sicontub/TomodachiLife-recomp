@@ -73,6 +73,9 @@ __declspec(dllimport) void game_bind(const GameHost *h, GameTables *t);
 /* game_data.h: the dump-derived tables and the lifted SDK code, in the DLL too (game_data.c) */
 __declspec(dllimport) void game_data_bind(const GameDataHost *h, GameData *d);
 static void load_game_dll(void) {}
+#ifdef GUEST_PIC
+__declspec(dllimport) void game_rebase(uint64_t base);  /* game_shim.c */
+#endif
 #endif
 GameData game_data;
 void sdk_host_call(Ctx *c, int index);                   /* sdklift_rt.c */
@@ -100,6 +103,19 @@ __attribute__((constructor)) static void bind_game(void) {
     GameHost h = {call_indirect, host_import, guest_trap, guest_unimpl, guest_svc, stx_diag, sky_site_inline, sky_site_midhook};
     GameTables t;
     load_game_dll();
+#if defined(GUEST_PIC) && !defined(_WIN32)
+    {   /* runtime.h GUEST_PIC: the guest address space goes where the system has room now. The image, the module area and
+         * the placeholder areas each get GUEST_STRIDE, then the SDK image; 2 MB alignment (the module slots, nnro.c). */
+        uint64_t plat_guest_arena(uint64_t size, uint64_t align);      /* plat_posix.c */
+        uint64_t base = plat_guest_arena(4 * GUEST_STRIDE + 0x1000000ULL, 0x200000ULL);
+        if (!base) {
+            fprintf(stderr, "cannot reserve %llu MB of address space for the game\n", (unsigned long long)((4 * GUEST_STRIDE + 0x1000000ULL) >> 20));
+            exit(9);
+        }
+        game_rebase(base);
+        fprintf(stderr, "guest address space at 0x%llx (lifted for 0x%llx)\n", (unsigned long long)base, (unsigned long long)GUEST_LIFT_BASE);
+    }
+#endif
     game_bind(&h, &t);
     game_fn_table_p = (const FnEntry (*)[])t.table;
     game_fn_table_count_p = t.table_count;

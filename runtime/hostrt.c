@@ -1332,6 +1332,9 @@ void runtime_init(const char *elf, const char *trace_path) {
     install_crash_handler();
 #endif
 
+#ifdef GUEST_PIC
+    fprintf(stderr, "guest address space at 0x%llx, chosen at start-up (lifted for 0x%llx)\n", (unsigned long long)GUEST_BASE, (unsigned long long)GUEST_LIFT_BASE);
+#endif
     void *mem = VirtualAlloc((void *)GUEST_BASE, IMAGE_SIZE, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
     if (mem != (void *)GUEST_BASE) { fprintf(stderr, "cannot map guest image at 0x%llx\n", GUEST_BASE); exit(1); }
     /* data symbols provided by other modules: zero-filled placeholders, IMPORT_SLOT bytes each */

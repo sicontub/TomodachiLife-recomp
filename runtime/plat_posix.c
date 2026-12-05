@@ -1059,6 +1059,22 @@ UINT ResetWriteWatch(LPVOID base, SIZE_T size) {
 #endif
 /* MEM_RESERVE maps the range PROT_NONE (address space only) and MEM_COMMIT is an mprotect; reservations start on 64 KB, the
  * Windows allocation granularity. Decommit (VirtualFree MEM_DECOMMIT) drops the pages, so a new commit reads zeros as on Windows. */
+/* The guest arena (runtime.h GUEST_PIC): one PROT_NONE reservation made at start-up where the system has room, which the
+ * guest image, the placeholder areas and the SDK image are then mapped into at their fixed places (MAP_FIXED over the
+ * reservation, so nothing else of the process can take those addresses in between). */
+static uintptr_t g_arena_lo, g_arena_hi;
+static int in_arena(uintptr_t lo, size_t n) { return g_arena_hi && lo >= g_arena_lo && lo + n <= g_arena_hi; }
+uint64_t plat_guest_arena(uint64_t size, uint64_t align) {
+    size_t n = (size_t)size + (size_t)align;
+    void *p = mmap(NULL, n, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+    if (p == MAP_FAILED) return 0;
+    uintptr_t s = (uintptr_t)p, lo = (s + align - 1) & ~(uintptr_t)(align - 1);
+    if (lo > s) munmap(p, lo - s);
+    if (s + n > lo + size) munmap((void *)(lo + size), s + n - (lo + size));
+    g_arena_lo = lo; g_arena_hi = lo + (uintptr_t)size;
+    return lo;
+}
+
 LPVOID VirtualAlloc(LPVOID addr, SIZE_T size, DWORD type, DWORD prot) {
     if (!size) { t_lasterr = ERROR_INVALID_PARAMETER; return NULL; }
     uintptr_t a = (uintptr_t)addr;
@@ -1076,7 +1092,8 @@ LPVOID VirtualAlloc(LPVOID addr, SIZE_T size, DWORD type, DWORD prot) {
 #endif
         int flags = MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE;
         void *p;
-        if (addr) p = mmap((void *)lo, nm, mprot, flags | MAP_FIXED_NOREPLACE, -1, 0);
+        if (addr && in_arena(lo, nm)) p = mmap((void *)lo, nm, mprot, flags | MAP_FIXED, -1, 0);   /* over the reservation */
+        else if (addr) p = mmap((void *)lo, nm, mprot, flags | MAP_FIXED_NOREPLACE, -1, 0);
         else {
             /* 64 KB alignment: over-allocate and trim */
             p = mmap(NULL, nm + 0x10000, mprot, flags, -1, 0);
@@ -1125,7 +1142,9 @@ BOOL VirtualFree(LPVOID addr, SIZE_T size, DWORD type) {
         uintptr_t base = g_seg[i].alloc_base, hi = base;
         int k = seg_find(base);
         while (k < g_nseg && g_seg[k].alloc_base == base) hi = g_seg[k++].hi;
-        munmap((void *)base, hi - base);
+        if (in_arena(base, hi - base))                    /* back to the reservation, not given to the system */
+            mmap((void *)base, hi - base, PROT_NONE, MAP_FIXED | MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+        else munmap((void *)base, hi - base);
         ww_drop(base);
         seg_set(base, hi, 0, MEM_FREE, 0, 0);
     } else {

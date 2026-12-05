@@ -402,7 +402,7 @@ static void ls_init(void) {                              /* r1_init */
         }
         fclose(f);
     } else {                                             /* rt_big3 (R4 section 8.0 item 4: IDENTICAL on 12 matches, 11 fighters) */
-        static const uint64_t big3[3][2] = {
+        const uint64_t big3[3][2] = {
             {(GUEST_BASE + 0x03816944ull), 0},                        /* the graphics 16 MB buffer */
             {(GUEST_BASE + 0x03559e08ull), (GUEST_BASE + 0x000a3fd8ull)},          /* an 8 MB block */
             {(GUEST_BASE + 0x03760cf8ull), (GUEST_BASE + 0x00081980ull)},          /* the 1.4 MB blocks */

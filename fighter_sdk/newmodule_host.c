@@ -607,8 +607,8 @@ static void nm_h_fmt(Ctx *c, void *user) {
 /*   0x71017dfe50 (buffer, kind, file type, x3, x4): a second sub-builder of it;
  *   0x710353e330 (out, path string in x1): the path builder's last step, "path string -> file index" (entry 3:
  *   the string is looked at BEFORE the call). */
-static const uint64_t g_nm_path_fn[] = {      /* 13.0.4 addresses: GA() where they are used */
-    (GUEST_BASE + 0x0147f330ull), (GUEST_BASE + 0x017df5f0ull), (GUEST_BASE + 0x017dfe50ull), (GUEST_BASE + 0x0353e330ull) };
+static const uint64_t g_nm_path_fn[] = {      /* 13.0.4 addresses as offsets from GUEST_BASE: GA(GUEST_BASE + ...) where they are used */
+    0x0147f330ull, 0x017df5f0ull, 0x017dfe50ull, 0x0353e330ull };
 #define NM_PATH_PRE 3
 static ImportFn g_nm_o_path[sizeof g_nm_path_fn / sizeof g_nm_path_fn[0]];
 static void nm_h_pathfmt(Ctx *c, void *user) {
@@ -763,7 +763,7 @@ static void nm_start(void) {
     int b = hook_install_name("_ZN3lib8L2CAgent20sv_set_function_hashEPvN3phx6Hash40E", nm_h_fnhash, NULL, &g_nm_o_fnhash);
     int d = hook_install_name("_ZN7lua2cpp12L2CAgentBase18sv_set_status_funcERKN3lib8L2CValueES4_Pv", nm_h_status, NULL, &g_nm_o_status);
     int e = 0;
-    for (int i = 0; i < (int)(sizeof g_nm_path_fn / sizeof g_nm_path_fn[0]); i++) e += !!hook_install(GA(g_nm_path_fn[i]), nm_h_pathfmt, (void *)(intptr_t)i, &g_nm_o_path[i]);
+    for (int i = 0; i < (int)(sizeof g_nm_path_fn / sizeof g_nm_path_fn[0]); i++) e += !!hook_install(GA(GUEST_BASE + g_nm_path_fn[i]), nm_h_pathfmt, (void *)(intptr_t)i, &g_nm_o_path[i]);
     int pt = hook_install(NM_PORTRAIT, nm_h_portrait, NULL, &g_nm_o_portrait);
     int any_display = 0;
     for (int i = 0; i < g_nm_count; i++) any_display |= g_nm[i].display[0] != 0;

@@ -1443,7 +1443,8 @@ int hook_install(uint64_t addr, void (*repl)(Ctx *, void *), void *user, ImportF
 /* The game addresses written here are 1.0.0's (main's code 0x25ce6a0 bytes). Update v262144 (code 0x256d250 bytes) has the
  * same functions elsewhere (found by their code; the struct offsets they use are unchanged). Any other build gets no hook. */
 static int tomo_hook(uint64_t a, void (*repl)(Ctx *, void *), ImportFn *orig) {
-    static const uint64_t v262144[][2] = {{(GUEST_BASE + 0x008ce838ull), (GUEST_BASE + 0x00897d48ull)}, {(GUEST_BASE + 0x006ec3c0ull), (GUEST_BASE + 0x006ce020ull)},
+    const uint64_t v262144[][2] = {{   /* not static: GUEST_BASE is a variable in a GUEST_PIC build */
+        (GUEST_BASE + 0x008ce838ull), (GUEST_BASE + 0x00897d48ull)}, {(GUEST_BASE + 0x006ec3c0ull), (GUEST_BASE + 0x006ce020ull)},
         {(GUEST_BASE + 0x0022dce0ull), (GUEST_BASE + 0x00241170ull)}, {(GUEST_BASE + 0x005e1ffcull), (GUEST_BASE + 0x005824b8ull)}, {(GUEST_BASE + 0x001e68c0ull), (GUEST_BASE + 0x00232360ull)},
         {(GUEST_BASE + 0x0028b2b8ull), (GUEST_BASE + 0x0027f474ull)}, {(GUEST_BASE + 0x0044d090ull), (GUEST_BASE + 0x0044c118ull)}, {(GUEST_BASE + 0x0026dca0ull), (GUEST_BASE + 0x0026eef0ull)}, {(GUEST_BASE + 0x01bc8588ull), (GUEST_BASE + 0x01b6ee28ull)}, {(GUEST_BASE + 0x00ab7090ull), (GUEST_BASE + 0x00a5ea20ull)}};
     uint64_t at = 0;
@@ -1637,9 +1638,11 @@ static volatile LONG g_centred_tick, g_seen_buttons;                      /* whe
  * before. TOMO_MOUSE_DEBUG=1 logs the buttons found. */
 typedef struct { uint64_t hand, guard, type, set_focus, mode; } DlgAddr;
 static const DlgAddr *dlg_addr(void) {
-    static const DlgAddr v100 = {(GUEST_BASE + 0x032cd3f8ull), (GUEST_BASE + 0x032da7e0ull), (GUEST_BASE + 0x032da7d8ull), (GUEST_BASE + 0x00702510ull), (GUEST_BASE + 0x004a9f18ull)};
-    static const DlgAddr v104 = {(GUEST_BASE + 0x0326fb08ull), (GUEST_BASE + 0x0327cef8ull), (GUEST_BASE + 0x0327cef0ull), (GUEST_BASE + 0x006d8a88ull), (GUEST_BASE + 0x005ea248ull)};
-    return g_main.text_size == 0x25ce6a0 ? &v100 : g_main.text_size == 0x256d250 ? &v104 : NULL;
+    static DlgAddr v;                                   /* filled here: GUEST_BASE is a variable in a GUEST_PIC build */
+    if (g_main.text_size == 0x25ce6a0) v = (DlgAddr){(GUEST_BASE + 0x032cd3f8ull), (GUEST_BASE + 0x032da7e0ull), (GUEST_BASE + 0x032da7d8ull), (GUEST_BASE + 0x00702510ull), (GUEST_BASE + 0x004a9f18ull)};
+    else if (g_main.text_size == 0x256d250) v = (DlgAddr){(GUEST_BASE + 0x0326fb08ull), (GUEST_BASE + 0x0327cef8ull), (GUEST_BASE + 0x0327cef0ull), (GUEST_BASE + 0x006d8a88ull), (GUEST_BASE + 0x005ea248ull)};
+    else return NULL;
+    return &v;
 }
 static uint64_t guest_fn(Ctx *c, uint64_t fn, uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4) {
     Ctx save = *c;                                  /* (called at the entry of a hooked function: its arguments stay as they were) */

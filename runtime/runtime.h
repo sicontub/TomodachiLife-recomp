@@ -10,8 +10,19 @@
  * -DGUEST_BASE=<RECOMP_GUEST_BASE>, and recomp.py lifts with the same value). The game is position-independent, so it
  * runs at any base; iOS without the extended-virtual-addressing entitlement cannot reach 0x7100000000. The module
  * area (NRO_BASE) and the placeholder areas follow at fixed distances from it. */
+#define GUEST_LIFT_BASE 0x7100000000ULL                  /* the base the code is lifted for (recomp.py BASE) */
+#ifdef GUEST_PIC
+/* GUEST_PIC (build.py RECOMP_PIC=1, iOS): the base is chosen when the app starts, where the system has room (iOS moves its
+ * free address space on every launch). The lifted code names guest addresses as GUEST_BASE + offset (tools/lifter/pic.py);
+ * the variable lives in the game library (game_shim.c), and game_rebase() sets it and moves the address tables. */
+extern uint64_t game_guest_base;
+#define GUEST_BASE game_guest_base
+#define GUEST_TABLE_CONST                                /* the address tables the game library moves (game_rebase) */
+#else
 #ifndef GUEST_BASE
-#define GUEST_BASE 0x7100000000ULL
+#define GUEST_BASE GUEST_LIFT_BASE
+#endif
+#define GUEST_TABLE_CONST const
 #endif
 #ifndef GUEST_STRIDE                                     /* the distance between the areas below; 4 GB on the console */
 #define GUEST_STRIDE 0x100000000ULL                       /* (iOS without extended addressing: 1 GB, RECOMP_GUEST_STRIDE) */
@@ -48,7 +59,7 @@ void call_indirect(Ctx *c, uint64_t addr);
 void host_import(Ctx *c, int sym);          /* call to a symbol another module provides */
 typedef struct { uint64_t addr; void (*fn)(Ctx *); } FnEntry;
 typedef struct { const char *name; uint64_t value; int defined; } DynSym;
-extern const FnEntry fn_table[];
+extern GUEST_TABLE_CONST FnEntry fn_table[];
 extern const int fn_table_count;
 extern const DynSym dyn_syms[];
 extern const int dyn_sym_count;
