@@ -1427,6 +1427,10 @@ int audit_trivial(ImportFn fn, long long *x0, int *sets_x0) {
     long long rax = 0;
     *x0 = 0; *sets_x0 = 0;
     if (!p) return 0;
+#if !defined(__x86_64__) && !defined(_M_X64)
+    return 0;                                  /* the test reads x86-64 machine code: on ARM (iOS, Android) every handler counts
+                                                * as real code (an ARM word read as a jump sent it outside every mapping) */
+#endif
     for (int hop = 0; hop < 4 && p[0] == 0xE9; hop++) p = p + 5 + *(const int *)(p + 1);      /* linker thunk / tail jump */
     for (int step = 0; step < 12; step++) {
         const unsigned char *q = p;
