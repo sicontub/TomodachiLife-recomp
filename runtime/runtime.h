@@ -6,6 +6,18 @@
 #include <string.h>
 #include <math.h>
 
+/* Where the game's image is mapped: the Switch's own address unless a build chooses another (build.py passes
+ * -DGUEST_BASE=<RECOMP_GUEST_BASE>, and recomp.py lifts with the same value). The game is position-independent, so it
+ * runs at any base; iOS without the extended-virtual-addressing entitlement cannot reach 0x7100000000. The module
+ * area (NRO_BASE) and the placeholder areas follow at fixed distances from it. */
+#ifndef GUEST_BASE
+#define GUEST_BASE 0x7100000000ULL
+#endif
+#define GUEST_NRO_BASE (GUEST_BASE + 0x100000000ULL)     /* 0x7200000000 at the Switch's base */
+#define GUEST_IMPORT_BASE (GUEST_BASE + 0x200000000ULL)  /* 0x7300000000: import placeholders */
+#define GUEST_HOSTFN_BASE (GUEST_BASE + 0x300000000ULL)  /* 0x7400000000: host function placeholders */
+#define GUEST_SDK_BASE (GUEST_BASE + 0x400000000ULL)     /* 0x7500000000: the system library (sdklift.py, sdklift_rt.c) */
+
 typedef union {
     uint8_t b[16];
     uint16_t h[8];
@@ -51,7 +63,7 @@ extern __declspec(dllexport) uint64_t r1_lo1, r1_n1, r1_n2;
 static inline void r1m(uint64_t a) {
     uint64_t o = a - r1_lo1;
     if (o < r1_n1) r1_m1[o >> 12] = 1;
-    else { o = a - 0x7100000000ull; if (o < r1_n2) r1_m2[o >> 12] = 1; }
+    else { o = a - GUEST_BASE; if (o < r1_n2) r1_m2[o >> 12] = 1; }
 }
 #define R1M(a, n) do { r1m(a); r1m((a) + (n) - 1); } while (0)
 #else

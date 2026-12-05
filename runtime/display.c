@@ -985,7 +985,7 @@ static void rate_floor(int n) {
 /* nvn_gl.c, at nvnWindowSetPresentInterval: lr = the game's return address. The controller's call site finds the controller. */
 void display_rate_site(uint64_t lr) {
     static int tried;
-    uint64_t slot = lr == 0x710027f5c4ULL ? 0x710326d880ULL : lr == 0x710028b408ULL ? 0x71032cb138ULL : 0;
+    uint64_t slot = lr == (GUEST_BASE + 0x0027f5c4ull) ? (GUEST_BASE + 0x0326d880ull) : lr == (GUEST_BASE + 0x0028b408ull) ? (GUEST_BASE + 0x032cb138ull) : 0;
     if (g_rate_ctl || tried || !slot || getenv("TOMO_INTERVAL")) return;
     tried = 1;
     if ((rd32(lr - 4) & 0xFFFFFC1Fu) != 0xD63F0000u) return;          /* BLR at the call site: the code is the one studied */
@@ -994,7 +994,7 @@ void display_rate_site(uint64_t lr) {
     float bias = 0; if (ctl) { uint32_t b = rd32(ctl + 8); memcpy(&bias, &b, 4); }
     printf("display: the game's frame-rate controller at %llx: interval %u..%u (now %u, %u fps), bias %.2f%c", (unsigned long long)ctl, mn, mx, cur, ctl ? rd32(ctl + 0x50) : 0, bias, 10);
     if (!ctl || mn < 1 || mn > 4 || mx < mn || mx > 8 || cur < mn || cur > mx) { printf("display: ... not the expected values: frame_rate = 60 halves the interval as before%c", 10); return; }
-    g_rate_min0 = mn; g_rate_ctl = ctl; g_rate_v104 = lr == 0x710027f5c4ULL;
+    g_rate_min0 = mn; g_rate_ctl = ctl; g_rate_v104 = lr == (GUEST_BASE + 0x0027f5c4ull);
     rate_floor(1);
     printf("display: frame_rate %d: the game's minimum interval is now %u (it steps its logic by the interval it chooses)%c", gfx_frame_rate(), rd32(ctl), 10);
 }
@@ -1005,7 +1005,7 @@ static void adapt_frame(LARGE_INTEGER now) {
     if (g_rate_ctl && (int)rd32(g_rate_ctl) != (gfx_frame_rate() >= 60 ? (int)g_rate_floor : (int)g_rate_min0)) rate_floor(g_rate_floor);      /* (frame_rate changed in the menu) */
     {   static LONG64 n; static int every = -1;              /* TOMO_STEPLOG=<k> (TEST): the game's own step every k frames (1.0.4: its frame object's +0x10, 60 Hz ticks a frame) */
         if (every < 0) every = getenv("TOMO_STEPLOG") ? atoi(getenv("TOMO_STEPLOG")) : 0;
-        if (every > 0 && g_rate_ctl && g_rate_v104 && ++n % every == 0) { uint64_t fo = rd64(0x710390f270ULL); printf("steplog: frame %lld: interval %u, the game's step %u ticks%c", (long long)n, rd32(g_rate_ctl + 0x40), fo ? rd32(fo + 0x10) : 0, 10); }
+        if (every > 0 && g_rate_ctl && g_rate_v104 && ++n % every == 0) { uint64_t fo = rd64((GUEST_BASE + 0x0390f270ull)); printf("steplog: frame %lld: interval %u, the game's step %u ticks%c", (long long)n, rd32(g_rate_ctl + 0x40), fo ? rd32(fo + 0x10) : 0, 10); }
     }
     if (!g_adapt || !g_release_at.QuadPart || g_ff > 1) return;
     double ms = (double)(now.QuadPart - g_release_at.QuadPart) * 1000.0 / (double)g_freq.QuadPart;
@@ -1232,7 +1232,7 @@ void display_l1_poll(uint64_t buttons, long long fight_ticks, long long poll) {
     if (g_l1_trace_left > 0) printf("l1-trace: %+8.2f %-26s POLL player 1 buttons %llx, fight ticks %lld%c", display_l1_ms(), "(poll)", (unsigned long long)buttons, fight_ticks, 10);
     if (g_l1 && fight_ticks > 0 && buttons && !(prev & buttons)) {
         unsigned long nvn_front_present_tid(void);
-        printf("l1-press: game frame counter [0x710593a440] %llu, window refresh count %llu; player 1 poll %lld (fight-frame ticks %lld, presented frames %lld, poll thread %lu, presenting thread %lu): buttons %llx, %.2f ms after the game's release%c", (unsigned long long)rd64(GA(0x710593a440ull)), (unsigned long long)(g_wnd_count_addr ? rd64(g_wnd_count_addr) : 0), poll, fight_ticks, (long long)g_frames, GetCurrentThreadId(), nvn_front_present_tid(),
+        printf("l1-press: game frame counter [0x710593a440] %llu, window refresh count %llu; player 1 poll %lld (fight-frame ticks %lld, presented frames %lld, poll thread %lu, presenting thread %lu): buttons %llx, %.2f ms after the game's release%c", (unsigned long long)rd64(GA((GUEST_BASE + 0x0593a440ull))), (unsigned long long)(g_wnd_count_addr ? rd64(g_wnd_count_addr) : 0), poll, fight_ticks, (long long)g_frames, GetCurrentThreadId(), nvn_front_present_tid(),
                (unsigned long long)buttons, g_lat_release ? (double)(now.QuadPart - g_lat_release) * 1000.0 / (double)g_freq.QuadPart : -1.0, 10);
         g_l1_press_qpc = now.QuadPart; g_l1_press_left = 6; g_l1_press_n = 0;
         if (!g_l1_trace_done && getenv("SSBU_L1_TRACE")) { g_l1_trace_done = 1; g_l1_trace_t0 = now.QuadPart; InterlockedExchange(&g_l1_trace_left, 7); }

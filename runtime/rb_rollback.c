@@ -308,7 +308,7 @@ static void rbt_body(void) {
 static void rbg_step(Ctx *c) {
     if (g_rbt < 0) {
         const char *e = getenv("SSBU_RB_NET_TEST_STK"); g_rbt = e && atoi(e) > 0;
-        for (uint64_t a = 0x7180000000ull; g_rbt && !g_rbt_stk && a < 0x7300000000ull; a += 0x10000000ull)
+        for (uint64_t a = (GUEST_BASE + 0x80000000ull); g_rbt && !g_rbt_stk && a < GUEST_IMPORT_BASE; a += 0x10000000ull)
             g_rbt_stk = VirtualAlloc((void *)(uintptr_t)a, 1u << 20, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
         if (g_rbt && !g_rbt_stk) g_rbt = 0;
         if (g_rbt) { r1_host_stack_note((uint64_t)(uintptr_t)g_rbt_stk, (uint64_t)(uintptr_t)g_rbt_stk + (1u << 20));

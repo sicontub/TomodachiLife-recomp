@@ -54,6 +54,11 @@ sets options for the next start, one `NAME=value` per line, the same variables a
   (7th gen), may be closed by iOS when the game uses more than it allows. The app logs the device's RAM and how much it
   may use at every start, and sets `TOMO_LOWMEM=1` on devices with less than 5 GB, which selects the low graphics
   profile (`profile = low`: half resolution scale). Lowering the game's use further is the next part of the work.
+- **Where the game is mapped.** On the console the game lives at address `0x7100000000`. Without the *extended virtual
+  addressing* entitlement (free Apple IDs, SideStore) iOS gives an app far less address space, and the app stops with
+  `cannot map guest image at 0x7100000000`. Build with `--guest-base <address>` to place the game lower: the game is
+  lifted again for that address in `build-ios/work` (about as long as the PC build's lift step), and the same address
+  is compiled into the app. The `vmprobe:` lines of `last_run.log` list the addresses the device can give.
 - **The memory entitlements.** `build_ipa.py` asks for *increased memory limit* and *extended virtual addressing* when
   [ldid](https://github.com/ProcursusTeam/ldid) is installed. The installer keeps them only if your Apple ID allows
   them.

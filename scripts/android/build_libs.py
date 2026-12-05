@@ -97,19 +97,22 @@ def glslang_lib(ndk, abi, clang, out):
     shutil.rmtree(o, ignore_errors=True)
 
 
-def stage(pc_work, work):
-    """The PC build's work folder without its objects and binaries; gen_eh_o2 (the lifted C) by a junction."""
+def stage(pc_work, work, skip=()):
+    """The PC build's work folder without its objects and binaries; gen_eh_o2 (the lifted C) by a junction. skip: names
+    that are not taken from the PC build (scripts/ios/build_libs.py --guest-base lifts its own)."""
     os.makedirs(work, exist_ok=True)
     n = 0
     for name in os.listdir(pc_work):
         src, dst = os.path.join(pc_work, name), os.path.join(work, name)
+        if name in skip:
+            continue
         if os.path.isfile(src) and name.endswith(SRC_EXT):
             if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src) or os.path.getsize(dst) != os.path.getsize(src):
                 shutil.copy2(src, dst); n += 1
         elif os.path.isdir(src) and name in SRC_DIRS:
             shutil.copytree(src, dst, dirs_exist_ok=True)
     gen = os.path.join(work, 'gen_eh_o2')
-    if not os.path.exists(gen):
+    if 'gen_eh_o2' not in skip and not os.path.exists(gen):
         if os.name == 'nt':
             subprocess.run(['cmd', '/c', 'mklink', '/J', gen, os.path.join(pc_work, 'gen_eh_o2')], check=True, capture_output=True)
         else:

@@ -500,7 +500,7 @@ static void hs_block_send(void) {
     }
 }
 static void hs_block_capture(void) {
-    SIZE_T got = 0; uint64_t a = ga(0x71052c41b0ULL);            /* the game's global match block (debug_mode.c MELEE_INFO) */
+    SIZE_T got = 0; uint64_t a = ga((GUEST_BASE + 0x052c41b0ull));            /* the game's global match block (debug_mode.c MELEE_INFO) */
     g_hs_mine_ok = ReadProcessMemory(GetCurrentProcess(), (const void *)(uintptr_t)a, g_hs_mine_blk, RBH_BLK, &got) && got == RBH_BLK;
 }
 static void hs_block_compare(void) {                    /* main thread (rbn_drain): once both copies are complete */

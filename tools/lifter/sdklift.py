@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(HERE, 'ro_study'))
 import recomp_nro as R
 
 SDK = os.path.join(os.environ.get('RECOMP_BIN') or os.path.join(HERE, '..', 'binaries', '13.0.4'), 'sdk.elf')   # RECOMP_BIN: scripts/setup.py
-SDK_BASE = 0x7500000000
+SDK_BASE = int(os.environ.get('RECOMP_GUEST_BASE') or '0x7100000000', 0) + 0x400000000   # runtime.h GUEST_SDK_BASE
 d = open(SDK, 'rb').read()
 FILE_OFF = 0x1000
 dyn = {}

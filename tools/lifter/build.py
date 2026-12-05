@@ -46,6 +46,9 @@ PLAT_FLAGS += ['--target=%s-linux-android29' % ('x86_64' if ANDROID_ABI == 'x86_
 # x86-64: 16-byte atomics (the lifted LDXP/STXP, CASP) inline as cmpxchg16b; without it -O1 code on Linux calls
 # __atomic_compare_exchange_16 (libatomic) and -O2 code on Windows __sync_val_compare_and_swap_16, neither of them linked
 PLAT_FLAGS += ['-target', 'arm64-apple-ios' + IOS_MIN, '-isysroot', IOS_SDK, '-DPLAT_IOS=1'] if TARGET_IOS else []
+# RECOMP_GUEST_BASE: where main is mapped (runtime.h GUEST_BASE); set the same value for the lifters (recomp.py) and here
+GUEST_BASE_ENV = os.environ.get('RECOMP_GUEST_BASE', '')
+PLAT_FLAGS += ['-DGUEST_BASE=%#xULL' % int(GUEST_BASE_ENV, 0)] if GUEST_BASE_ENV else []
 PLAT_FLAGS += ['-mcx16'] if not TARGET_MACOS and not TARGET_IOS and not (TARGET_ANDROID and ANDROID_ABI != 'x86_64') else []
 CFLAGS = ['-c', '-O1', '-w', '-fno-strict-aliasing', '-I', HERE, '-I', GEN] + PLAT_FLAGS
 HOST_SOURCES = ['hostrt.c', 'boot.c', 'nnsdk.c', 'libcxx.c', 'os_threads.c', 'nvn_stub.c', 'nvn_gl.c', 'nvn_vk.c', 'mx_translate.c', 'tex_decode.c', 'nnfs.c', 'clib.c', 'nntime.c', 'nnhid.c', 'nnpad_sdl.c', 'nnpad_gca.c', 'display.c', 'nnpl.c', 'nnfontll.c', 'nnmovie.c', 'nnmisc.c', 'nnaudio.c', 'nnro.c', 'nnmovie_mf.c', 'nniostream.c', 'nncxxrt.c', 'nncxxlib.c', 'nnlibc2.c',
@@ -101,7 +104,7 @@ def cmd_compile(jobs, force):
         known = json.load(open(hpath))
     except (OSError, ValueError):
         known = {}
-    hh = hashlib.sha1(repr([os.environ.get(k, '') for k in ('RECOMP_CFLAGS', 'RECOMP_INLINE', 'RECOMP_OPT', 'RECOMP_TARGET', 'RECOMP_NOCRT')]).encode())
+    hh = hashlib.sha1(repr([os.environ.get(k, '') for k in ('RECOMP_CFLAGS', 'RECOMP_INLINE', 'RECOMP_OPT', 'RECOMP_TARGET', 'RECOMP_NOCRT', 'RECOMP_GUEST_BASE')]).encode())
     for h in GEN_HEADERS:
         with open(os.path.join(HERE, h), 'rb') as f:
             hh.update(f.read())

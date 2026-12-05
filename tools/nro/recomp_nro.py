@@ -38,17 +38,18 @@ def _nro_config(path, base):
                 DYN_ENTRIES=[dyn[t] for t in (12, 13) if t in dyn])        # DT_INIT, DT_FINI: called by the loader only
 
 
+_DEFAULT_NRO_BASE = int(os.environ.get('RECOMP_GUEST_BASE') or '0x7100000000', 0) + 0x100000000   # runtime.h GUEST_NRO_BASE
 ELF = os.environ.get('RECOMP_NRO', '')
 MODULE = os.environ.get('RECOMP_NRO_MODULE') or ''.join(ch if ch.isalnum() else '_' for ch in os.path.splitext(os.path.basename(ELF))[0])   # C name of the module's tables (build_plugins.py sets it)
 if ELF:
-    _cfg = _nro_config(ELF, int(os.environ.get('RECOMP_NRO_BASE', '0x7200000000'), 16))
+    _cfg = _nro_config(ELF, int(os.environ.get('RECOMP_NRO_BASE') or hex(_DEFAULT_NRO_BASE), 16))
     IMG, BASE, FILE_OFF, TEXT_SIZE = _cfg['IMG'], _cfg['BASE'], _cfg['FILE_OFF'], _cfg['TEXT_SIZE']
     RELA, RELASZ, JMPREL, PLTRELSZ = _cfg['RELA'], _cfg['RELASZ'], _cfg['JMPREL'], _cfg['PLTRELSZ']
     SYMTAB, STRTAB, NSYM = _cfg['SYMTAB'], _cfg['STRTAB'], _cfg['NSYM']
     RELR, RELRSZ = _cfg['RELR'], _cfg['RELRSZ']
     DYN_ENTRIES = _cfg['DYN_ENTRIES']
 else:                                  # imported without a module selected (only the command line sets it)
-    IMG, BASE, FILE_OFF, TEXT_SIZE = b'', 0x7200000000, 0, 0
+    IMG, BASE, FILE_OFF, TEXT_SIZE = b'', _DEFAULT_NRO_BASE, 0, 0
     RELA = RELASZ = JMPREL = PLTRELSZ = SYMTAB = STRTAB = NSYM = RELR = RELRSZ = 0
     DYN_ENTRIES = []
 
@@ -1502,7 +1503,7 @@ if __name__ == '__main__':
         import subprocess
         cmd, nro = sys.argv[1], sys.argv[2]
         rest = sys.argv[3:]
-        base = '0x7200000000'
+        base = hex(_DEFAULT_NRO_BASE)
         n_fixed = {'full': 2, 'scan': 1, 'cover': 0}[cmd]
         if len(rest) > n_fixed:
             base = rest[n_fixed]

@@ -202,7 +202,7 @@ static void collect(Ctx *c) {
     g_nr = 0;
     if (!g_nheap) find_heaps();
     for (int i = 0; i < g_nheap; i++) add_alloc(g_heap_base[i]);
-    add_span((uint8_t *)0x7100000000ull, (uint8_t *)0x7300000000ull);
+    add_span((uint8_t *)GUEST_BASE, (uint8_t *)GUEST_IMPORT_BASE);
     add_fighter_dlls();
     { size_t pmn; uint8_t *pm = ls_pool_meta(&pmn); if (pm && pmn) add_span(pm, pm + pmn); }      /* R4: the presentation pool's bookkeeping (rb_learned.c) */
     if (g_catch_addr && !getenv("SSBU_R1_NO_CATCH")) {     /* nnunwind.c: the catch frames (guest CFA -> host jmp_buf) */
@@ -713,8 +713,8 @@ static void learn_merge(void) {
 }
 static const char *where(uint8_t *a) {
     static char b[96];
-    if ((uintptr_t)a >= 0x7100000000ull && (uintptr_t)a < 0x7107500000ull) snprintf(b, sizeof b, "main+%llx", (unsigned long long)((uintptr_t)a - 0x7100000000ull));
-    else if ((uintptr_t)a >= 0x7200000000ull && (uintptr_t)a < 0x7300000000ull) snprintf(b, sizeof b, "module area+%llx", (unsigned long long)((uintptr_t)a - 0x7200000000ull));
+    if ((uintptr_t)a >= GUEST_BASE && (uintptr_t)a < (GUEST_BASE + 0x07500000ull)) snprintf(b, sizeof b, "main+%llx", (unsigned long long)((uintptr_t)a - GUEST_BASE));
+    else if ((uintptr_t)a >= GUEST_NRO_BASE && (uintptr_t)a < GUEST_IMPORT_BASE) snprintf(b, sizeof b, "module area+%llx", (unsigned long long)((uintptr_t)a - GUEST_NRO_BASE));
     else { int h = -1; for (int i = 0; i < g_nheap; i++) if (a >= g_heap_base[i] && a < g_heap_base[i] + (64ull << 30)) h = i;
            if (h >= 0) snprintf(b, sizeof b, "region%d+%llx", h, (unsigned long long)(a - g_heap_base[h])); else snprintf(b, sizeof b, "stack/tls %p", (void *)a); }
     return b;
@@ -925,7 +925,7 @@ static uint8_t **pm1, **pm2; static uint64_t *plo1, *pn1, *pn2;
 static uint8_t *g_win1, *g_sh1, *g_sh1c, *g_sh2, *g_sh2c; static uint64_t g_wn1;
 static uint8_t *g_dc;
 static uint8_t *g_ns1, *g_ns2; static int is_nosim(uint8_t *a);
-#define WIN2 0x7100000000ull
+#define WIN2 GUEST_BASE
 #define WN2 0x200000000ull
 typedef struct { uint8_t *a; size_t n; uint8_t *b; } Extra;
 static Extra g_x[8192]; static int g_nx; static size_t g_xbytes;
@@ -1754,7 +1754,7 @@ static void ra_workers_hold(void) {
 static void ra_kick2(Ctx *c, void *user) {           /* hook on FUN 0x7103549170 (kick of a job group): points BEFORE the call */
     (void)user;
     uint64_t lr = c->x[30];
-    if (lr == GA(0x71037494fcull) && g_ra_site == GA(0x7103749b24ull) && !g_ra_off && (g_ra_phase || ra_fight_on())) {
+    if (lr == GA((GUEST_BASE + 0x037494fcull)) && g_ra_site == GA((GUEST_BASE + 0x03749b24ull)) && !g_ra_off && (g_ra_phase || ra_fight_on())) {
         ra_workers_hold();      /* H1 */
         {   /* (hs10, test only) SSBU_RB_NET_TEST_H1=<fight frame>,<ms>: a slow pass at the first H1 from that fight frame on (the hold watchdog's case) */
             static long long tf = -2; static int tms;
@@ -1764,13 +1764,13 @@ static void ra_kick2(Ctx *c, void *user) {           /* hook on FUN 0x7103549170
     }
     if (lr == g_ra_site) { ra_step(c); if (g_ra_wh_on) { ra_workers_release(); SetEvent(g_ra_wd_ev); } g_ra_wd_pause = g_ra_wd_base; }      /* H2 (R3: rb_rollback.c pauses the watchdog while it runs here, and keeps the long limit during the match) */
     if ((g_ra_phase == 1 && g_ra_skip) || rgs_skip_now()) {      /* SSBU_RUNAHEAD_SKIP (experiment): job groups of the speculative pass whose result is thrown away (R2: SSBU_RB_SIM_SKIP, re-run passes but the last) */
-        int prep = c->x[30] == GA(0x7103749b24ull) || c->x[30] == GA(0x710374b4f8ull) || c->x[30] == GA(0x710374b528ull) || c->x[30] == GA(0x710374b558ull), rend = c->x[30] == GA(0x710374c0d8ull);
-        int logic = c->x[30] == GA(0x710374c398ull) || c->x[30] == GA(0x710374c5b8ull);
-        int la = c->x[30] == GA(0x71037494fcull), lb = c->x[30] == GA(0x7103749598ull);      /* (R2) preparation lists A / B */
+        int prep = c->x[30] == GA((GUEST_BASE + 0x03749b24ull)) || c->x[30] == GA((GUEST_BASE + 0x0374b4f8ull)) || c->x[30] == GA((GUEST_BASE + 0x0374b528ull)) || c->x[30] == GA((GUEST_BASE + 0x0374b558ull)), rend = c->x[30] == GA((GUEST_BASE + 0x0374c0d8ull));
+        int logic = c->x[30] == GA((GUEST_BASE + 0x0374c398ull)) || c->x[30] == GA((GUEST_BASE + 0x0374c5b8ull));
+        int la = c->x[30] == GA((GUEST_BASE + 0x037494fcull)), lb = c->x[30] == GA((GUEST_BASE + 0x03749598ull));      /* (R2) preparation lists A / B */
         int sk = g_ra_phase == 1 ? g_ra_skip : rgs_skip_now();
         if (((sk & 1) && prep) || ((sk & 2) && rend) || ((sk & 4) && logic) || (g_ra_phase == 2 && (((sk & 16) && la) || ((sk & 32) && lb)))) {
             if (rend && g_ra_phase == 2) {                    /* (R2) the culling job of the render list sets this byte; the main loop spins on it at 0x7103749f48 */
-                uint64_t p = rd64(GA(0x71053365a8ull)); void r1_wrote(uint64_t a, uint64_t n);
+                uint64_t p = rd64(GA((GUEST_BASE + 0x053365a8ull))); void r1_wrote(uint64_t a, uint64_t n);
                 if (p) { r1_wrote(p + 0x140, 1); *(volatile uint8_t *)(uintptr_t)(p + 0x140) = 1; }
             }
             g_ra_skipped_kicks++; return;
@@ -1818,15 +1818,15 @@ static void ra_report(void) {
 static void ra_init(void) {
     g_ra = 1;
     if (getenv("SSBU_RUNAHEAD_PARK_MS")) g_ra_park_ms = atof(getenv("SSBU_RUNAHEAD_PARK_MS"));
-    g_ra_site = GA(0x7103749b24ULL);
+    g_ra_site = GA((GUEST_BASE + 0x03749b24ull));
     if (getenv("SSBU_RUNAHEAD_SITE")) g_ra_site = strtoull(getenv("SSBU_RUNAHEAD_SITE"), NULL, 16);
     if (getenv("SSBU_RUNAHEAD_SKIP")) g_ra_skip = atoi(getenv("SSBU_RUNAHEAD_SKIP"));
     { const char *m = getenv("SSBU_RUNAHEAD_MODE"); g_ra_submit_mode = m && !strcmp(m, "submit"); }
-    if (g_ra_submit_mode) LOG("r1: RUN-AHEAD mode submit (no speculative pass; the submission step 71037f0590 is called at the save point): hook %s\n", hook_install(GA(0x71037f0590ull), ra_submit_hook, NULL, &g_orig_submit) ? "installed" : "FAILED");
+    if (g_ra_submit_mode) LOG("r1: RUN-AHEAD mode submit (no speculative pass; the submission step 71037f0590 is called at the save point): hook %s\n", hook_install(GA((GUEST_BASE + 0x037f0590ull)), ra_submit_hook, NULL, &g_orig_submit) ? "installed" : "FAILED");
     g_ra_wd_ev = CreateEventA(NULL, FALSE, FALSE, NULL); CloseHandle(CreateThread(NULL, 0, ra_watchdog, NULL, 0, NULL));
     g_park_ms = 20;
     g_mark = mark_bind(); if (!g_mark) g_mark = ls_bind();      /* R4: no marked DLL: the learned set (rb_learned.c) */
-    int k = hook_install(GA(0x710354c720ull), ra_kick, NULL, &g_orig_kick) && hook_install(GA(0x7103549170ull), ra_kick2, NULL, &g_orig_kick2);
+    int k = hook_install(GA((GUEST_BASE + 0x0354c720ull)), ra_kick, NULL, &g_orig_kick) && hook_install(GA((GUEST_BASE + 0x03549170ull)), ra_kick2, NULL, &g_orig_kick2);
     int l = hook_install_name("_ZN7lua2cpp16L2CFighterCommon31sys_line_system_control_fighterEv", ra_line, NULL, &g_orig_line);
     LOG("r1: RUN-AHEAD on (one frame): marks %s; save point: the return of the job-counter wait 710354c720 called at 710374c028 (preparation done, before the render kick): %s; frame line counter: %s; park %.1f ms\n",
         g_mark > 0 ? "yes" : "NO (run-ahead will stay off)", k ? "installed" : "FAILED", l ? "installed or waiting" : "FAILED", g_ra_park_ms);
@@ -1869,7 +1869,7 @@ static void r1_frame_end(Ctx *c, void *user) {
     { extern volatile int g_rgp_seg; if (g_rgp_seg == 2) g_rgp_seg = 3; }
     int rerun = g_phase == 2;
     g_orig_frame_end(c);         /* (round 2 tried skipping the whole frame end in re-run frames: the game crashed in the first one) */
-    if (lr != GA(0x7103747b7cull)) return;
+    if (lr != GA((GUEST_BASE + 0x03747b7cull))) return;
     if (g_ra > 0) { fls_index_find(); ra_frame_end(te); return; }         /* run-ahead (round 5): the save / restore is at the kick after the submission, not here */
     if (g_ff > 0 && g_t_poll > 0 && g_t_fe_prev > 0 && !g_fe_busy) { int k = rerun; g_st[k][0] += te - g_t_poll; g_st[k][1] += now_ms() - te; g_st[k][2] += te - g_t_fe_prev; g_stn[k]++; }
     g_t_fe_prev = te;
@@ -1939,7 +1939,7 @@ void r1_init(void) {
     g_r1_keep_fibers = 1; g_wait_idle = getenv("SSBU_R1_WAIT_IDLE") != NULL; g_busy_log = g_wait_idle ? 3 : 0;
     ls_init();                                          /* R4: the presentation pool of the learned-set save */
     if (ra_wanted()) ra_init(); else g_ra = 0;
-    int id = hook_install(GA(0x710386fc30ull), r1_frame_end, NULL, &g_orig_frame_end);
+    int id = hook_install(GA((GUEST_BASE + 0x0386fc30ull)), r1_frame_end, NULL, &g_orig_frame_end);
     LOG("r1: SSBU_R1 save at fight frame %d, %d frames, every %d frames, %d cycles; hook on the frame end 710386fc30: %s\n", g_n, g_k, g_p, g_c, id ? "installed" : "FAILED");
 }
 

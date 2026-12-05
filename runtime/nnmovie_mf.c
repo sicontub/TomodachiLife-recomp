@@ -118,7 +118,7 @@ void os_signal_event(uint64_t key);                   /* os_threads.c */
 #define FLAG_EOS 4
 #define MAX_TRACKS 8
 #define SLOT_BYTES 64
-#define GAME_FREE GA(0x710392e590ULL)                     /* the game's free, as in libcxx.c */
+#define GAME_FREE GA((GUEST_BASE + 0x0392e590ull))                     /* the game's free, as in libcxx.c */
 #define TOKEN_MAGIC 0x4d4f564945544f4bULL             /* "MOVIETOK" */
 
 /* ---------------------------------------------------------------- small helpers */
@@ -851,7 +851,7 @@ static int ext_fill(Ext *e) {
         if (skip && e->samples_read - e->seek_base >= keep) { if (!e->eos) printf("movie: SSBU_SKIP_MOVIES: end of stream after %llu samples%c", e->samples_read, 10); e->eos = 1; e->skip_eos = 1;
             {   /* TEST ONLY (hs13), SSBU_MOVIE_TEST_RESYNC_AT_EOS=<flag>: the game's resync request raised at this early end of stream */
                 static int f = -1; if (f < 0) { const char *v = getenv("SSBU_MOVIE_TEST_RESYNC_AT_EOS"); f = v ? atoi(v) : 0; }
-                static int done; if (f > 0 && !done) { done = 1; InterlockedOr8((char *)(uintptr_t)GA(0x7107446040ULL), (char)f); printf("movie: TEST: resync request %d raised at the early end of stream%c", f, 10); }
+                static int done; if (f > 0 && !done) { done = 1; InterlockedOr8((char *)(uintptr_t)GA((GUEST_BASE + 0x07446040ull)), (char)f); printf("movie: TEST: resync request %d raised at the early end of stream%c", f, 10); }
             }
             return ST_END; }
     }
@@ -958,7 +958,7 @@ static void ext_SetDataSource_reader(Ctx *c) {       /* (ClientStreamReader *rea
            (double)(t1.QuadPart - t0.QuadPart) / f0.QuadPart);
     if (got != size) { free(data); RET(ST_FAILED); return; }
     if (g_test_resync_flag && g_test_resync_at == 0) {   /* SSBU_MOVIE_TEST_RESYNC=<flag>,0: raised here, before any decoder exists */
-        InterlockedOr8((char *)(uintptr_t)GA(0x7107446040ULL), (char)g_test_resync_flag);
+        InterlockedOr8((char *)(uintptr_t)GA((GUEST_BASE + 0x07446040ull)), (char)g_test_resync_flag);
         printf("movie: TEST: resync request %d raised at SetDataSource\n", g_test_resync_flag);
     }
     RET(ext_set_source_bytes(e, data, (size_t)size));
@@ -1778,7 +1778,7 @@ static void dec_SendInputBufferForDecode(Ctx *c) {    /* (int index, int offset,
          * re-sync state 1 / 4 frames -> seek + start (focus back), 8 = re-sync state 1 or 5 / 30 frames. So 4 alone keeps the
          * movie paused for good, as on the console with the HOME menu open: SSBU_MOVIE_TEST_RESYNC=4,<n>,<flag2>,<ms> raises
          * <flag2> (2 = focus back) <ms> later from a thread of its own. */
-        uint8_t *req = (uint8_t *)(uintptr_t)GA(0x7107446040ULL);
+        uint8_t *req = (uint8_t *)(uintptr_t)GA((GUEST_BASE + 0x07446040ull));
         InterlockedOr8((char *)req, (char)g_test_resync_flag);
         printf("movie: TEST: resync request %d raised at video sample %d\n", g_test_resync_flag, g_test_resync_at);
         if (g_test_resync_flag2) CloseHandle(CreateThread(NULL, 0, test_resync_later, req, 0, NULL));
@@ -2044,7 +2044,7 @@ static void aout_hooks(void) {
     static int done; if (done++) return;
     if (getenv("SSBU_MOVIE_NO_FLUSH_GUARD") || g_game_build == GAME_OTHER) return;      /* the guarded Flush is an SSBU function */
     g_mtx_lock = import_lookup("_ZNSt3__15mutex4lockEv"); g_mtx_unlock = import_lookup("_ZNSt3__15mutex6unlockEv");
-    int id = hook_install(GA(0x71036f6070ULL), aout_flush_hook, NULL, &g_orig_aout_flush);
+    int id = hook_install(GA((GUEST_BASE + 0x036f6070ull)), aout_flush_hook, NULL, &g_orig_aout_flush);
     if (!id || !g_mtx_lock || !g_mtx_unlock) printf("movie: WARNING the audio output Flush guard is not installed (hook %d, mutex %d)\n", id, g_mtx_lock && g_mtx_unlock);
 }
 

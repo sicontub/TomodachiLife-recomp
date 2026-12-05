@@ -172,11 +172,45 @@ def moltenvk_framework(bin_dir):
     return out
 
 
+# What the lifters write with the guest addresses in it: with --guest-base these come from relift(), not the PC build
+REBASED = ('gen_eh_o2', 'eh_tests.h', 'sdklift_gen.c', 'eh_main_tables.json')
+
+
+def relift(work, env, jobs):
+    """Lift main and the SDK again for env's RECOMP_GUEST_BASE (setup.py's tables, lift and sdk steps) unless work already
+    holds that lift. gen_eh_o2 may be the stage step's link to the PC build's folder: only the link is removed, never the
+    PC build's files."""
+    base = env['RECOMP_GUEST_BASE']
+    gen, mark = os.path.join(work, 'gen_eh_o2'), os.path.join(work, 'guest_base.txt')
+    done = os.path.isfile(mark) and open(mark).read().strip() == base
+    if done and os.path.isdir(gen) and any(n.endswith('.c') for n in os.listdir(gen)):
+        print('lifted code for guest base %s already in %s' % (base, gen), flush=True)
+        return
+    linked = os.path.islink(gen) or getattr(os.path, 'isjunction', lambda p: False)(gen) or \
+        (os.path.exists(gen) and os.path.normcase(os.path.realpath(gen)) != os.path.normcase(os.path.abspath(gen)))
+    if linked:                                   # a symlink or a Windows junction: remove the link alone
+        os.rmdir(gen) if os.name == 'nt' else os.unlink(gen)
+    elif os.path.isdir(gen):
+        shutil.rmtree(gen)
+    for n in ('eh_main_tables.json', 'sdklift_gen.c', 'eh_tests.h', mark):
+        if os.path.exists(os.path.join(work, n)):
+            os.remove(os.path.join(work, n))
+    py = sys.executable
+    for argv in ([py, 'gen_eh_tests.py'], [py, 'sdklift.py', 'gen'], [py, 'recomp_eh.py', 'gen_eh_o2', str(jobs)]):
+        print('lifting for guest base %s: %s' % (base, ' '.join(argv[1:])), flush=True)
+        subprocess.run(argv, cwd=work, env=env, check=True)
+    with open(mark, 'w') as f:
+        f.write(base + '\n')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--pc-build', default=os.path.join(REPO, 'build'))
     ap.add_argument('--jobs', type=int, default=max(1, (os.cpu_count() or 8) - 2))
     ap.add_argument('--host-only', action='store_true', help='only the app executable (the game library is not compiled again)')
+    ap.add_argument('--guest-base', default=os.environ.get('RECOMP_GUEST_BASE', ''),
+                    help='where the game is mapped (hex), when iOS cannot give the console address 0x7100000000: the game '
+                         'is lifted again for it in build-ios/work (about as long as the PC lift step)')
     a = ap.parse_args()
     pc_work = os.path.join(os.path.abspath(a.pc_build), 'work')
     if not a.host_only and not os.path.isdir(os.path.join(pc_work, 'gen_eh_o2')):
@@ -195,7 +229,8 @@ def main():
     moltenvk_framework(bin_dir)
     work = os.path.join(OUT, 'work')
     if os.path.isdir(os.path.join(pc_work, 'gen_eh_o2')):
-        print('staged %d changed files into %s' % (android.stage(pc_work, work), work), flush=True)
+        skip = REBASED if a.guest_base else ()
+        print('staged %d changed files into %s' % (android.stage(pc_work, work, skip), work), flush=True)
         # the iOS sources of this tree, which a PC build's work folder may not have (and the stage step skips .m files)
         for n in ('ios_main.m', 'ios_rt.c'):
             shutil.copy2(os.path.join(REPO, 'runtime', n), os.path.join(work, n))
@@ -217,6 +252,9 @@ def main():
         import json
         env['RECOMP_BIN'] = os.path.join(os.path.abspath(a.pc_build), 'binaries', json.load(open(state)).get('game_version', '1.0.0'))
     py = sys.executable
+    if a.guest_base:
+        env['RECOMP_GUEST_BASE'] = '%#x' % int(a.guest_base, 0)
+        relift(work, env, a.jobs)
     if not os.path.isfile(os.path.join(work, 'sdktest_data.h')):
         import install
         subprocess.run([py, 'gen_sdktest.py'], cwd=work, env=dict(env, SUYU_ROOT=install.fetch_suyu()), check=True)

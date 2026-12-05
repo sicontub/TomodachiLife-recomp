@@ -7,7 +7,7 @@
 #include <windows.h>
 #include "runtime.h"
 
-#define BASE 0x7100000000ULL
+#define BASE GUEST_BASE
 #define IMAGE_SIZE 0x7500000ULL          /* text + rodata + data + bss, rounded up */
 #define FILE_OFF 0x1000ULL
 #define FILE_IMAGE 0x52a8570ULL          /* bytes of the image stored in the ELF */

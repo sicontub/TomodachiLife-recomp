@@ -36,8 +36,8 @@
 
 #define NM_MAX 8
 #define NM_VT_SLOTS 96
-#define NM_WORKER_RET GA(0x71022b67d4ULL)
-#define NM_FORMATTER GA(0x7101ea04d0ULL)
+#define NM_WORKER_RET GA((GUEST_BASE + 0x022b67d4ull))
+#define NM_FORMATTER GA((GUEST_BASE + 0x01ea04d0ull))
 
 typedef struct NewMod {
     SsbuRegFighter f;
@@ -435,7 +435,7 @@ static uint64_t nm_hash40(const char *s) {
 }
 /* the archive's own file lookup (as the worker does it inline at 0x71022b68cc..): file path index, or -1 */
 static int64_t nm_arc_file_index(uint64_t hash) {
-    uint64_t fsinfo = rd64(GA(0x7105331f20ULL));
+    uint64_t fsinfo = rd64(GA((GUEST_BASE + 0x05331f20ull)));
     if (!fsinfo) return -2;
     uint64_t holder = rd64(fsinfo + 0x78); if (!holder) return -2;
     uint64_t tab = rd64(holder); if (!tab) return -2;
@@ -608,7 +608,7 @@ static void nm_h_fmt(Ctx *c, void *user) {
  *   0x710353e330 (out, path string in x1): the path builder's last step, "path string -> file index" (entry 3:
  *   the string is looked at BEFORE the call). */
 static const uint64_t g_nm_path_fn[] = {      /* 13.0.4 addresses: GA() where they are used */
-    0x710147f330ULL, 0x71017df5f0ULL, 0x71017dfe50ULL, 0x710353e330ULL };
+    (GUEST_BASE + 0x0147f330ull), (GUEST_BASE + 0x017df5f0ull), (GUEST_BASE + 0x017dfe50ull), (GUEST_BASE + 0x0353e330ull) };
 #define NM_PATH_PRE 3
 static ImportFn g_nm_o_path[sizeof g_nm_path_fn / sizeof g_nm_path_fn[0]];
 static void nm_h_pathfmt(Ctx *c, void *user) {
@@ -626,7 +626,7 @@ static void nm_h_pathfmt(Ctx *c, void *user) {
  * id is a new fighter's and the answer is one of the donor's picture paths, and the fighter's folder brings the same
  * path under ITS name (a stage 2 row: characters\<name>\ui\replace\chara\chara_<type>\chara_<type>_<name>_<cc>.bntx),
  * the answer is that path's hash. One log line per (fighter, type, colour). SSBU_REG_PORTRAIT=0: off (log only). */
-#define NM_PORTRAIT GA(0x71032384c0ULL)
+#define NM_PORTRAIT GA((GUEST_BASE + 0x032384c0ull))
 static ImportFn g_nm_o_portrait;
 static long g_nm_portrait_calls, g_nm_portrait_own;
 static void nm_h_portrait(Ctx *c, void *user) {
@@ -684,9 +684,9 @@ static void nm_h_portrait(Ctx *c, void *user) {
  * For a fighter WITH a display name: the name_id of its row is answered with the fighter's own name, so every label
  * and picture path is built with it; a label "nam_chr..._<name>" is answered with the display name, and a picture
  * the folder does not bring falls back to the donor's (nm_h_portrait). Without "display_name": nothing changes. */
-#define NM_NAMEID GA(0x7103261d60ULL)
-#define NM_MSG_HAS GA(0x71037a3fc0ULL)
-#define NM_MSG_GET GA(0x71037a3ea0ULL)
+#define NM_NAMEID GA((GUEST_BASE + 0x03261d60ull))
+#define NM_MSG_HAS GA((GUEST_BASE + 0x037a3fc0ull))
+#define NM_MSG_GET GA((GUEST_BASE + 0x037a3ea0ull))
 static ImportFn g_nm_o_nameid, g_nm_o_msg[2];
 static int nm_mem_ok(uint64_t a, size_t n) {
     MEMORY_BASIC_INFORMATION mi;

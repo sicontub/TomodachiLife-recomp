@@ -9,7 +9,7 @@
 #include "hostrt.h"                       /* which sees only the declarations its generated code uses */
 #endif
 
-#define SDK_BASE 0x7500000000ULL          /* where the SDK image is mapped (text, rodata, data, bss) */
+#define SDK_BASE GUEST_SDK_BASE          /* where the SDK image is mapped (text, rodata, data, bss) */
 #define SDK_IMAGE_SIZE 0xcfb000ULL
 
 typedef struct { uint64_t addr; void (*fn)(Ctx *); const char *name; } SdkFn;

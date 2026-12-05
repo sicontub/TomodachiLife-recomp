@@ -308,7 +308,7 @@ static void ios_base_destroy(Ctx *c, uint64_t ios) {
     for (int i = 0; i < 4; i++) {                       /* free(NULL) does nothing; SSBU: its own free [0x710392e590]; another game: the free its main defines, else the host free */
         c->x[0] = rd64(ios + (uint64_t)arrays[i]);
         if (!c->x[0]) continue;
-        if (g_game_build != GAME_OTHER) call_guest(c, GA(0x710392e590ULL));
+        if (g_game_build != GAME_OTHER) call_guest(c, GA((GUEST_BASE + 0x0392e590ull)));
         else if (main_export("free")) call_guest(c, main_export("free"));
         else call_handler(c, "free");
     }

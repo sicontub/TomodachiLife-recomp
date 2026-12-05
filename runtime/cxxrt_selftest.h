@@ -161,7 +161,7 @@ static void st_scanf(void) {
     sn(c);
     CHECK(!strcmp(out, "-42|   ab|beef|Z|78187493530|44|002.2|tail") || !strcmp(out, "-42|   ab|beef|Z|78187493530|44|002.3|tail"), "snprintf: %s", out);
     c->x[0] = P64(out); c->x[1] = sizeof out; c->x[2] = P64("%p %Lf %.3Lg");
-    c->x[3] = 0x7100001000ull;
+    c->x[3] = (GUEST_BASE + 0x00001000ull);
     c->v[0].d[0] = 0; c->v[0].d[1] = 0x3fff800000000000ull;            /* 1.5L */
     c->v[1].d[0] = 0x5555555555555555ull; c->v[1].d[1] = 0x3ffd555555555555ull;   /* 1/3 */
     sn(c);
@@ -475,7 +475,7 @@ static void st_eh_tables(void) {
     }
     CHECK(bad == 0, "%d function look-ups through .eh_frame_hdr differ", bad);
     EhFunction f;
-    CHECK(!eh_find_function(0x7200000000ull, &f) && !eh_find_function(GUEST_BASE + 0x4000000ull, &f), "an address outside any function must not be found");
+    CHECK(!eh_find_function(GUEST_NRO_BASE, &f) && !eh_find_function(GUEST_BASE + 0x4000000ull, &f), "an address outside any function must not be found");
     /* type matching: a class derived from ios_base::failure is caught by `catch (ios_base::failure &)` at 0x7103839de8;
      * a class with that one as second base at +0x10 is caught with the pointer adjusted */
     static uint64_t ti_derived[3], ti_multi[7];
@@ -484,12 +484,12 @@ static void st_eh_tables(void) {
     ti_multi[3] = P64(g_ti_streambuf); ti_multi[4] = 2; ti_multi[5] = P64(ti_derived); ti_multi[6] = (0x10 << 8) | 2;
     EhPad pad;
     cxxrt_exception_init(b, P64(ti_derived), 0);
-    CHECK(eh_personality(c, GA(0x7103839b94ull), b, &pad) == EH_HANDLER && pad.selector == 1 && pad.landing_pad == GA(0x7103839de8ull) && pad.adjusted == b, "derived class caught by a base-class handler");
+    CHECK(eh_personality(c, GA((GUEST_BASE + 0x03839b94ull)), b, &pad) == EH_HANDLER && pad.selector == 1 && pad.landing_pad == GA((GUEST_BASE + 0x03839de8ull)) && pad.adjusted == b, "derived class caught by a base-class handler");
     cxxrt_exception_init(b, P64(ti_multi), 0);
-    CHECK(eh_personality(c, GA(0x7103839b94ull), b, &pad) == EH_HANDLER && pad.adjusted == b + 0x10, "second base at +0x10: adjusted pointer %llx (object %llx)", (unsigned long long)pad.adjusted, (unsigned long long)b);
+    CHECK(eh_personality(c, GA((GUEST_BASE + 0x03839b94ull)), b, &pad) == EH_HANDLER && pad.adjusted == b + 0x10, "second base at +0x10: adjusted pointer %llx (object %llx)", (unsigned long long)pad.adjusted, (unsigned long long)b);
     cxxrt_exception_init(b, P64(g_ti_bad_alloc), 0);
-    CHECK(eh_personality(c, GA(0x7103839b94ull), b, &pad) == EH_CLEANUP && pad.selector == 0 && pad.landing_pad == GA(0x7103839de8ull), "an unrelated type only gets the clean-up of that pad");
-    CHECK(eh_personality(c, GA(0x710382b690ull), b, &pad) == EH_HANDLER && pad.landing_pad == GA(0x710382cb34ull) && pad.function.start == GA(0x7103828300ull), "catch (...) in f_7103828300");
+    CHECK(eh_personality(c, GA((GUEST_BASE + 0x03839b94ull)), b, &pad) == EH_CLEANUP && pad.selector == 0 && pad.landing_pad == GA((GUEST_BASE + 0x03839de8ull)), "an unrelated type only gets the clean-up of that pad");
+    CHECK(eh_personality(c, GA((GUEST_BASE + 0x0382b690ull)), b, &pad) == EH_HANDLER && pad.landing_pad == GA((GUEST_BASE + 0x0382cb34ull)) && pad.function.start == GA((GUEST_BASE + 0x03828300ull)), "catch (...) in f_7103828300");
     exc_free(a); exc_free(b);
 }
 
@@ -505,7 +505,7 @@ static void st_eh_flow(void) {
     st_raise_calls = 0;
     ST_RAISES(st_import(c, "__cxa_throw", e, P64(g_ti_out_of_range), dtor, 0));
     CHECK(st_raise_calls == 1 && st_raise_reason == EH_RAISE_THROW && eh_in_flight(c) == e && st->uncaught == 1 && !strcmp(eh_type_name(e), "St12out_of_range"), "__cxa_throw puts the exception in flight and calls the unwinder");
-    CHECK(eh_personality(c, GA(0x710382b690ull), e, &pad) == EH_HANDLER, "handler found");
+    CHECK(eh_personality(c, GA((GUEST_BASE + 0x0382b690ull)), e, &pad) == EH_HANDLER, "handler found");
     eh_enter_pad(c, &pad);
     CHECK(c->x[0] == e - 0x20 && c->x[1] == 1 && eh_in_flight(c) == 0, "pad entry: x0 = unwind header (object - 0x20), x1 = selector");
     CHECK(rd64(c->x[0]) == 0x434c4e47432b2b00ull, "exception class CLNGC++ in the unwind header");
@@ -515,17 +515,17 @@ static void st_eh_flow(void) {
     CHECK(st_import(c, "__cxa_begin_catch", hdr, 0, 0, 0) == e && exc_header(e)->handlers == 1 && st->uncaught == 0 && st->caught == e, "__cxa_begin_catch returns the object, handler count 1");
     ST_RAISES(st_import(c, "__cxa_rethrow", 0, 0, 0, 0));
     CHECK(exc_header(e)->handlers == -1 && eh_in_flight(c) == e && st->uncaught == 1, "__cxa_rethrow: handler count negated, in flight again");
-    eh_personality(c, GA(0x710382b690ull), e, &pad); eh_enter_pad(c, &pad);                 /* the clean-up of the catch block */
+    eh_personality(c, GA((GUEST_BASE + 0x0382b690ull)), e, &pad); eh_enter_pad(c, &pad);                 /* the clean-up of the catch block */
     st_import(c, "__cxa_end_catch", 0, 0, 0, 0);
     CHECK(st_eh_dtors == 0 && exc_header(e) && exc_header(e)->handlers == 0 && st->caught == 0, "__cxa_end_catch of a rethrown exception keeps it alive");
     ST_RAISES(st_import(c, "_Unwind_Resume", hdr, 0, 0, 0));
     CHECK(st_raise_reason == EH_RAISE_RESUME && eh_in_flight(c) == e, "_Unwind_Resume continues the propagation");
-    eh_personality(c, GA(0x710382b690ull), e, &pad); eh_enter_pad(c, &pad);                 /* the outer handler */
+    eh_personality(c, GA((GUEST_BASE + 0x0382b690ull)), e, &pad); eh_enter_pad(c, &pad);                 /* the outer handler */
     st_import(c, "__cxa_begin_catch", hdr, 0, 0, 0);
     /* nested: a second exception thrown and caught while the first is being handled */
     uint64_t e2 = st_import(c, "__cxa_allocate_exception", 8, 0, 0, 0);
     ST_RAISES(st_import(c, "__cxa_throw", e2, P64(g_ti_bad_alloc), dtor, 0));
-    eh_personality(c, GA(0x710382b690ull), e2, &pad); eh_enter_pad(c, &pad);
+    eh_personality(c, GA((GUEST_BASE + 0x0382b690ull)), e2, &pad); eh_enter_pad(c, &pad);
     st_import(c, "__cxa_begin_catch", e2 - 0x20, 0, 0, 0);
     CHECK(st->caught == e2 && exc_header(e2)->next == e, "caught exceptions stack");
     st_import(c, "__cxa_end_catch", 0, 0, 0, 0);
@@ -539,8 +539,8 @@ static void st_eh_flow(void) {
     ST_RAISES(st_import(c, "_ZSt17rethrow_exceptionSt13exception_ptr", P64(&ep), 0, 0, 0));
     uint64_t dep = eh_in_flight(c);
     CHECK(dep && dep != e && exc_header(dep)->primary == e && exc_header(e)->refs == 2, "rethrow_exception: a dependent exception in flight");
-    CHECK(eh_personality(c, GA(0x7103839b94ull), dep, &pad) == EH_CLEANUP, "the dependent exception has the type of the original (out_of_range)");
-    eh_personality(c, GA(0x710382b690ull), dep, &pad); eh_enter_pad(c, &pad);
+    CHECK(eh_personality(c, GA((GUEST_BASE + 0x03839b94ull)), dep, &pad) == EH_CLEANUP, "the dependent exception has the type of the original (out_of_range)");
+    eh_personality(c, GA((GUEST_BASE + 0x0382b690ull)), dep, &pad); eh_enter_pad(c, &pad);
     CHECK(st_import(c, "__cxa_begin_catch", dep - 0x20, 0, 0, 0) == e, "catching a dependent exception yields the original object");
     st_import(c, "__cxa_end_catch", 0, 0, 0, 0);
     CHECK(!exc_header(dep) && st_eh_dtors == 1 && exc_header(e)->refs == 1, "end_catch frees the dependent exception only");
@@ -550,7 +550,7 @@ static void st_eh_flow(void) {
     ST_RAISES(st_import(c, "_ZNKSt3__120__vector_base_commonILb1EE20__throw_length_errorEv", 0, 0, 0, 0));
     uint64_t le = eh_in_flight(c);
     CHECK(le && !strcmp(eh_type_name(le), "St12length_error") && !strcmp((const char *)(uintptr_t)cxxrt_call(c, rd64(rd64(le) + 0x10), le, 0, 0), "vector"), "__throw_length_error throws std::length_error(vector)");
-    CHECK(eh_personality(c, GA(0x7103839b94ull), le, &pad) == EH_CLEANUP && eh_personality(c, GA(0x710382b690ull), le, &pad) == EH_HANDLER, "and the personality classifies it");
+    CHECK(eh_personality(c, GA((GUEST_BASE + 0x03839b94ull)), le, &pad) == EH_CLEANUP && eh_personality(c, GA((GUEST_BASE + 0x0382b690ull)), le, &pad) == EH_HANDLER, "and the personality classifies it");
     eh_enter_pad(c, &pad);
     st_import(c, "__cxa_begin_catch", le - 0x20, 0, 0, 0);
     st_import(c, "__cxa_end_catch", 0, 0, 0, 0);
@@ -559,7 +559,7 @@ static void st_eh_flow(void) {
     Ctx *c2 = st_ctx();
     ST_RAISES(st_import(c, "_ZNKSt3__121__basic_string_commonILb1EE20__throw_out_of_rangeEv", 0, 0, 0, 0));
     CHECK(eh_in_flight(c) && !eh_in_flight(c2), "throw state belongs to the Ctx (guest thread or fiber), not to the host thread");
-    eh_personality(c, GA(0x710382b690ull), eh_in_flight(c), &pad); eh_enter_pad(c, &pad);
+    eh_personality(c, GA((GUEST_BASE + 0x0382b690ull)), eh_in_flight(c), &pad); eh_enter_pad(c, &pad);
     st_import(c, "__cxa_begin_catch", c->x[0], 0, 0, 0); st_import(c, "__cxa_end_catch", 0, 0, 0, 0);
     eh_set_unwinder(installed);
 }
@@ -567,7 +567,7 @@ static void st_eh_flow(void) {
 /* A module's tables: lua2cpp_common mapped from its .nro at its load address and relocated here (the self-test
  * exits afterwards, nnro.c never sees it). Expected values hand-decoded with ro_study\nro_eh.py. */
 static void st_eh_module(void) {
-    const uint64_t base = 0x7200000000ull;
+    const uint64_t base = GUEST_NRO_BASE;
     Ctx *c = st_ctx();
     FILE *f = fopen("ro_study\\nro\\lua2cpp_common.nro", "rb");
     if (!f) { printf("  (ro_study\\nro\\lua2cpp_common.nro not found: module tables not tested)\n"); return; }
@@ -593,25 +593,25 @@ static void st_eh_module(void) {
     }
     CHECK(eh_register_image(base, 0x900000, 0), "eh_register_image(lua2cpp_common) through its MOD0");
     EhFunction fn;
-    CHECK(eh_find_function(0x720052dd20ull, &fn) && fn.start == 0x720052dc70ull && fn.end == 0x720052dd24ull && fn.lsda == 0, "the throwing function f_720052dc70 has no LSDA");
-    CHECK(eh_find_function(0x720052e3dcull, &fn) && fn.start == 0x720052e2f0ull && fn.end == 0x720052e4e4ull && fn.lsda == 0x720079cee0ull, "f_720052e2f0 and its LSDA");
-    uint64_t shutdown_ti = rd64(0x7200800948ull);                       /* the GOT slot its type table names */
+    CHECK(eh_find_function((GUEST_NRO_BASE + 0x0052dd20ull), &fn) && fn.start == (GUEST_NRO_BASE + 0x0052dc70ull) && fn.end == (GUEST_NRO_BASE + 0x0052dd24ull) && fn.lsda == 0, "the throwing function f_720052dc70 has no LSDA");
+    CHECK(eh_find_function((GUEST_NRO_BASE + 0x0052e3dcull), &fn) && fn.start == (GUEST_NRO_BASE + 0x0052e2f0ull) && fn.end == (GUEST_NRO_BASE + 0x0052e4e4ull) && fn.lsda == (GUEST_NRO_BASE + 0x0079cee0ull), "f_720052e2f0 and its LSDA");
+    uint64_t shutdown_ti = rd64((GUEST_NRO_BASE + 0x00800948ull));                       /* the GOT slot its type table names */
     printf("  type caught by f_720052e2f0: %s\n", cxxrt_type_name(shutdown_ti));
     CHECK(!strcmp(cxxrt_type_name(shutdown_ti), "N7lua2cpp12_GLOBAL__N_120L2CExceptionShutdownE"), "the catch clause names L2CExceptionShutdown");
     uint64_t e = cxxrt_allocate_exception(8), other = cxxrt_allocate_exception(16);
     EhPad pad;
     cxxrt_exception_init(e, shutdown_ti, 0);
     cxxrt_exception_init(other, P64(g_ti_out_of_range), 0);
-    CHECK(eh_personality(c, 0x720052e3dcull, e, &pad) == EH_HANDLER && pad.selector == 1 && pad.landing_pad == 0x720052e4bcull && pad.adjusted == e, "L2CExceptionShutdown at 0x720052e3dc: handler, selector 1, pad 0x720052e4bc");
-    CHECK(eh_personality(c, 0x720052e3f0ull, e, &pad) == EH_HANDLER && pad.landing_pad == 0x720052e4a8ull, "second protected range of the same function");
-    CHECK(eh_personality(c, 0x720052e3dcull, other, &pad) == EH_CLEANUP && pad.selector == 0 && pad.landing_pad == 0x720052e4bcull, "another type gets that pad as a clean-up (action chain [catch, cleanup])");
-    CHECK(eh_personality(c, 0x72005250d4ull, e, &pad) == EH_CLEANUP && pad.landing_pad == 0x7200525148ull, "intermediate frame f_7200525090: clean-up pad 0x7200525148");
-    CHECK(eh_personality(c, 0x72005250fcull, e, &pad) == EH_CLEANUP && pad.landing_pad == 0x7200525144ull, "clean-up pad 0x7200525144");
-    CHECK(eh_personality(c, 0x7200525090ull, e, &pad) == EH_NONE && eh_personality(c, 0x720052dd1cull, e, &pad) == EH_NONE, "call sites without a pad, and a function without tables");
-    CHECK(eh_personality(c, 0x72004f6078ull, e, &pad) == EH_CLEANUP && pad.landing_pad == 0x72004f61a4ull, "intermediate frame f_72004f6000: clean-up pad 0x72004f61a4");
-    CHECK(eh_personality(c, 0x720052da78ull, other, &pad) == EH_HANDLER && pad.landing_pad == 0x720052dc14ull && pad.selector == 1, "catch (...) in f_720052da50");
+    CHECK(eh_personality(c, (GUEST_NRO_BASE + 0x0052e3dcull), e, &pad) == EH_HANDLER && pad.selector == 1 && pad.landing_pad == (GUEST_NRO_BASE + 0x0052e4bcull) && pad.adjusted == e, "L2CExceptionShutdown at 0x720052e3dc: handler, selector 1, pad 0x720052e4bc");
+    CHECK(eh_personality(c, (GUEST_NRO_BASE + 0x0052e3f0ull), e, &pad) == EH_HANDLER && pad.landing_pad == (GUEST_NRO_BASE + 0x0052e4a8ull), "second protected range of the same function");
+    CHECK(eh_personality(c, (GUEST_NRO_BASE + 0x0052e3dcull), other, &pad) == EH_CLEANUP && pad.selector == 0 && pad.landing_pad == (GUEST_NRO_BASE + 0x0052e4bcull), "another type gets that pad as a clean-up (action chain [catch, cleanup])");
+    CHECK(eh_personality(c, (GUEST_NRO_BASE + 0x005250d4ull), e, &pad) == EH_CLEANUP && pad.landing_pad == (GUEST_NRO_BASE + 0x00525148ull), "intermediate frame f_7200525090: clean-up pad 0x7200525148");
+    CHECK(eh_personality(c, (GUEST_NRO_BASE + 0x005250fcull), e, &pad) == EH_CLEANUP && pad.landing_pad == (GUEST_NRO_BASE + 0x00525144ull), "clean-up pad 0x7200525144");
+    CHECK(eh_personality(c, (GUEST_NRO_BASE + 0x00525090ull), e, &pad) == EH_NONE && eh_personality(c, (GUEST_NRO_BASE + 0x0052dd1cull), e, &pad) == EH_NONE, "call sites without a pad, and a function without tables");
+    CHECK(eh_personality(c, (GUEST_NRO_BASE + 0x004f6078ull), e, &pad) == EH_CLEANUP && pad.landing_pad == (GUEST_NRO_BASE + 0x004f61a4ull), "intermediate frame f_72004f6000: clean-up pad 0x72004f61a4");
+    CHECK(eh_personality(c, (GUEST_NRO_BASE + 0x0052da78ull), other, &pad) == EH_HANDLER && pad.landing_pad == (GUEST_NRO_BASE + 0x0052dc14ull) && pad.selector == 1, "catch (...) in f_720052da50");
     eh_unregister_image(base);
-    CHECK(!eh_find_function(0x720052e3dcull, &fn), "eh_unregister_image");
+    CHECK(!eh_find_function((GUEST_NRO_BASE + 0x0052e3dcull), &fn), "eh_unregister_image");
     exc_free(e); exc_free(other);
     printf("  (%llu relocations applied to the test mapping)\n", (unsigned long long)relocs);
 }
@@ -627,10 +627,10 @@ static void st_throwing_extract(Ctx *c) { cxxrt_throw_ios_failure(c, "selftest")
 static void st_main_unwind(Ctx *c) {
     static const char *const op = "_ZNSt3__113basic_istreamIcNS_11char_traitsIcEEErsERf";
     printf("unwinding through main (f_7103839a10: catch (std::ios_base::failure &))\n");
-    if (!eh_main_resume_entry(GA(0x7103839de8ull))) { printf("  (this game DLL was lifted without resume entries: not tested)\n"); return; }
+    if (!eh_main_resume_entry(GA((GUEST_BASE + 0x03839de8ull)))) { printf("  (this game DLL was lifted without resume entries: not tested)\n"); return; }
     register_unwind_imports();
     float out = -1.0f;
-    uint64_t r = cxxrt_call(c, GA(0x7103839a10ull), P64("2.5"), P64(&out), 0);
+    uint64_t r = cxxrt_call(c, GA((GUEST_BASE + 0x03839a10ull)), P64("2.5"), P64(&out), 0);
     CHECK((uint8_t)r == 1 && out == 2.5f, "control: the conversion works when nothing throws (returned %d, value %g)", (int)(uint8_t)r, out);
     ImportDef swap = {op, st_throwing_extract}, back = {op, import_lookup(op)};
     register_imports(&swap, 1);
@@ -638,7 +638,7 @@ static void st_main_unwind(Ctx *c) {
     for (int i = 19; i <= 29; i++) c->x[i] = 0x1111000000000000ull + (uint64_t)i;
     for (int i = 8; i < 16; i++) c->v[i].d[0] = 0x2222000000000000ull + (uint64_t)i;
     out = -1.0f;
-    r = cxxrt_call(c, GA(0x7103839a10ull), P64("7.25"), P64(&out), 0);
+    r = cxxrt_call(c, GA((GUEST_BASE + 0x03839a10ull)), P64("7.25"), P64(&out), 0);
     register_imports(&back, 1);
     int regs_ok = c->x[31] == sp;
     for (int i = 19; i <= 29; i++) if (c->x[i] != 0x1111000000000000ull + (uint64_t)i) regs_ok = 0;
@@ -648,7 +648,7 @@ static void st_main_unwind(Ctx *c) {
     CHECK(regs_ok, "sp, x19..x29 and d8..d15 are what they were before the call");
     CHECK(!st->in_flight && !st->caught && st->uncaught == 0, "no exception left in flight or caught (the handler's __cxa_end_catch destroyed it)");
     out = -1.0f;
-    r = cxxrt_call(c, GA(0x7103839a10ull), P64("-0.125"), P64(&out), 0);
+    r = cxxrt_call(c, GA((GUEST_BASE + 0x03839a10ull)), P64("-0.125"), P64(&out), 0);
     CHECK((uint8_t)r == 1 && out == -0.125f, "the function works again afterwards (returned %d, value %g)", (int)(uint8_t)r, out);
 }
 

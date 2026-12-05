@@ -31,7 +31,7 @@
  * of this runs and the game is exactly as before. */
 
 #ifndef SDK_BASE
-#define SDK_BASE 0x7500000000ULL                  /* sdklift.h */
+#define SDK_BASE GUEST_SDK_BASE                  /* sdklift.h */
 #define SDK_IMAGE_SIZE 0xcfb000ULL
 #endif
 #define IMAGE_SIZE 0x7500000ULL                   /* main's mapping (hostrt.c) */

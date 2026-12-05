@@ -14,7 +14,8 @@ import sys
 import collections
 
 ELF = os.path.join(os.environ['RECOMP_BIN'], 'main.elf') if os.environ.get('RECOMP_BIN') else r'..\binaries\13.0.4\main.elf'   # RECOMP_BIN: scripts/setup.py
-BASE = 0x7100000000
+SWITCH_BASE = 0x7100000000      # where the console maps main; addresses in the tree's notes and patch lists are written for it
+BASE = int(os.environ.get('RECOMP_GUEST_BASE') or '0x7100000000', 0)   # where this build maps it (runtime.h GUEST_BASE; iOS: lower)
 FILE_OFF = 0x1000
 
 IMG = open(ELF, 'rb').read()
@@ -76,7 +77,7 @@ def load_patches(path):
             t = line.split('#', 1)[0].split()
             if not t:
                 continue
-            addr, old, new = int(t[0], 16), int(t[1], 16), int(t[2], 16)
+            addr, old, new = int(t[0], 16) - SWITCH_BASE + BASE, int(t[1], 16), int(t[2], 16)
             have = struct.unpack_from('<I', IMG, FILE_OFF + addr - BASE)[0]
             if have != old:
                 raise ValueError('patch %x: the binary has %08x, the patch expects %08x' % (addr, have, old))

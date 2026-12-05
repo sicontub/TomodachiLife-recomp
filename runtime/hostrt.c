@@ -409,7 +409,7 @@ void call_indirect(Ctx *c, uint64_t addr) {
         return;
     }
     if (nro_call_indirect(c, addr)) return;          /* a function of a run-time module (nnro.c) */
-    if (addr >= 0x7500000000ULL && addr < 0x7500cfb000ULL) { sdk_dispatch(c, addr); return; }   /* lifted SDK code (sdklift_rt.c), e.g. a vtable entry of an SDK object */
+    if (addr >= GUEST_SDK_BASE && addr < (GUEST_SDK_BASE + 0x00cfb000ull)) { sdk_dispatch(c, addr); return; }   /* lifted SDK code (sdklift_rt.c), e.g. a vtable entry of an SDK object */
     void (*fn)(Ctx *) = lookup_guest(addr);
     if (!fn) guest_trap("indirect call to an address that is not a known function", addr);
     fn(c);

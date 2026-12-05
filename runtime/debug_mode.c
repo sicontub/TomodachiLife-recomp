@@ -92,15 +92,15 @@ void debug_mode_frame(long long frame) {
     LONG64 n = InterlockedIncrement64(&g_end_fight_frames);
     if (n == 1) {
         g_end_first_frame = frame;
-        uint64_t sel = GA(0x71053097c0ULL) + 0x20ull * (rd32(GA(0x7105309968ULL)) < 3 ? rd32(GA(0x7105309968ULL)) : 0);
+        uint64_t sel = GA((GUEST_BASE + 0x053097c0ull)) + 0x20ull * (rd32(GA((GUEST_BASE + 0x05309968ull))) < 3 ? rd32(GA((GUEST_BASE + 0x05309968ull))) : 0);
         uint64_t r0 = fighter_info_record(0), r1 = fighter_info_record(1);
         printf("debug match: fight %d on (the game's ready-go) at presented frame %lld: p1 kind %d (%s), p2 kind %d (%s) type %d cpu power %d | stage id 0x%x (match block + 0x420), chosen ui_stage %llx form %d (0 normal, 1 battlefield, 2 omega) flags %x/%x (%s) | rule: stock %d, item appear %d; stocks in the fighters' records %d / %d\n", g_dm_fight, frame,
-               (int)(int8_t)rd8(GA(0x71052c4738ULL)), g_dm_name[0], (int)(int8_t)rd8(GA(0x71052c4738ULL) + 0x260), g_dm_name[1], rd8(GA(0x71052c4730ULL) + 0x260 + 0xa), rd8(GA(0x71052c4730ULL) + 0x260 + 0x79),
-               rd32(GA(0x71052c41b0ULL) + 0x420), (unsigned long long)rd64(sel), rd32(sel + 8), rd32(sel + 0xc), rd8(GA(0x7105309985ULL)), g_dm.stage,
-               rd8(GA(0x71052c41b0ULL) + 0x4c), rd32(GA(0x71052c41b0ULL) + 0x54), r0 ? (int)rd32(r0 + 0xd8) : -1, r1 ? (int)rd32(r1 + 0xd8) : -1);
-        hex_lines("debug match:   stage block", GA(0x71052c41b0ULL) + 0x420, 0x30);
+               (int)(int8_t)rd8(GA((GUEST_BASE + 0x052c4738ull))), g_dm_name[0], (int)(int8_t)rd8(GA((GUEST_BASE + 0x052c4738ull)) + 0x260), g_dm_name[1], rd8(GA((GUEST_BASE + 0x052c4730ull)) + 0x260 + 0xa), rd8(GA((GUEST_BASE + 0x052c4730ull)) + 0x260 + 0x79),
+               rd32(GA((GUEST_BASE + 0x052c41b0ull)) + 0x420), (unsigned long long)rd64(sel), rd32(sel + 8), rd32(sel + 0xc), rd8(GA((GUEST_BASE + 0x05309985ull))), g_dm.stage,
+               rd8(GA((GUEST_BASE + 0x052c41b0ull)) + 0x4c), rd32(GA((GUEST_BASE + 0x052c41b0ull)) + 0x54), r0 ? (int)rd32(r0 + 0xd8) : -1, r1 ? (int)rd32(r1 + 0xd8) : -1);
+        hex_lines("debug match:   stage block", GA((GUEST_BASE + 0x052c41b0ull)) + 0x420, 0x30);
         if (getenv("SSBU_DEBUG_CTRLSCAN")) {              /* (R3 lwr, research) =<profile>: every copy of that profile's control bytes + 0x24 .. + 0x4c in memory */
-            uint64_t x0 = sr64(GA(0x7105313510ULL)), x = x0 ? sr64(x0) : 0, a = x ? sr64(x + 0x58) : 0, b = a ? sr64(a) : 0, q = b ? sr64(b) : 0;
+            uint64_t x0 = sr64(GA((GUEST_BASE + 0x05313510ull))), x = x0 ? sr64(x0) : 0, a = x ? sr64(x + 0x58) : 0, b = a ? sr64(a) : 0, q = b ? sr64(b) : 0;
             uint8_t pat[0x10]; uint64_t src = q + 0xf7d8ull * (uint64_t)atoi(getenv("SSBU_DEBUG_CTRLSCAN")) + 0x30;
             if (q && safe_read(src, pat, sizeof pat)) {
                 SYSTEM_INFO si; GetSystemInfo(&si); uint8_t *p = (uint8_t *)si.lpMinimumApplicationAddress; MEMORY_BASIC_INFORMATION mi; int hits = 0;
@@ -112,16 +112,16 @@ void debug_mode_frame(long long frame) {
                     p = (uint8_t *)mi.BaseAddress + mi.RegionSize;
                 }
                 printf("debug ctrl: scan: %d copies (profile bytes at %llx)\n", hits, (unsigned long long)src);
-                {   uint64_t base = GA(0x7105338860ULL); for (int s = 0; s < 3; s++) { uint64_t o = sr64(base + 8ull * s); printf("debug ctrl: slot %d obj %llx subs %llx %llx %llx %llx\n", s, (unsigned long long)o, (unsigned long long)sr64(o + 0x10), (unsigned long long)sr64(o + 0x18), (unsigned long long)sr64(o + 0x20), (unsigned long long)sr64(o + 0x28)); } }
+                {   uint64_t base = GA((GUEST_BASE + 0x05338860ull)); for (int s = 0; s < 3; s++) { uint64_t o = sr64(base + 8ull * s); printf("debug ctrl: slot %d obj %llx subs %llx %llx %llx %llx\n", s, (unsigned long long)o, (unsigned long long)sr64(o + 0x10), (unsigned long long)sr64(o + 0x18), (unsigned long long)sr64(o + 0x20), (unsigned long long)sr64(o + 0x28)); } }
                 fflush(stdout);
             } }
-        if (getenv("SSBU_DEBUG_CTRLWATCH")) hex_lines("debug ctrl: singleton at the fight start", sr64(GA(0x71052c40f0ULL)), 0x120);
+        if (getenv("SSBU_DEBUG_CTRLWATCH")) hex_lines("debug ctrl: singleton at the fight start", sr64(GA((GUEST_BASE + 0x052c40f0ull))), 0x120);
         if (getenv("SSBU_DEBUG_P1PROFILE_LATE")) {        /* (R3 lwr, research) =<from>,<to>: profile from's control bytes over profile to's, at the fight start */
             int from = 0, to = 1; sscanf(getenv("SSBU_DEBUG_P1PROFILE_LATE"), "%d,%d", &from, &to);
-            uint64_t x0 = sr64(GA(0x7105313510ULL)), x = x0 ? sr64(x0) : 0, a = x ? sr64(x + 0x58) : 0, b = a ? sr64(a) : 0, q = b ? sr64(b) : 0;
+            uint64_t x0 = sr64(GA((GUEST_BASE + 0x05313510ull))), x = x0 ? sr64(x0) : 0, a = x ? sr64(x + 0x58) : 0, b = a ? sr64(a) : 0, q = b ? sr64(b) : 0;
             if (q) for (int k = 0x24; k < 0x50; k++) wr8(q + 0xf7d8ull * (uint64_t)to + k, rd8(q + 0xf7d8ull * (uint64_t)from + k));
             printf("debug ctrl: research: at the fight start profile %d's control bytes copied over profile %d\n", from, to); }
-        if (getenv("SSBU_DEBUG_MIDUMP")) { hex_lines("debug midump: fight on: FighterManager impl", impl, 0x200); hex_lines("debug midump: fight on: rule", GA(0x71052c41b0ULL), 0x580);      /* (R3 lwr, research) */
+        if (getenv("SSBU_DEBUG_MIDUMP")) { hex_lines("debug midump: fight on: FighterManager impl", impl, 0x200); hex_lines("debug midump: fight on: rule", GA((GUEST_BASE + 0x052c41b0ull)), 0x580);      /* (R3 lwr, research) */
             for (int e = 0; e < 2; e++) { char t[64]; uint64_t en = sr64(impl + 0x20 + 8ull * e); snprintf(t, sizeof t, "debug midump: fight on: entry%d", e); hex_lines(t, en, 0x400);
                 snprintf(t, sizeof t, "debug midump: fight on: info%d", e); hex_lines(t, fighter_info_record(e), 0x400); } }
         fflush(stdout);
@@ -258,9 +258,9 @@ void debug_watch(const uint64_t *addrs, int n) {        /* from a helper thread,
 int hook_install(uint64_t addr, void (*repl)(Ctx *, void *), void *user, ImportFn *orig);
 
 /* ---- the match set-up (from the game's own binary; see tests\DEBUG_MODE.md) */
-#define MELEE_INFO   GA(0x71052c41b0ULL)                 /* the game's global match block (rule at +0, players at +0x588, 0x260 each) */
+#define MELEE_INFO   GA((GUEST_BASE + 0x052c41b0ull))                 /* the game's global match block (rule at +0, players at +0x588, 0x260 each) */
 #define MI_PLAYER(i) (MELEE_INFO + 0x588 + 0x260ull * (uint64_t)(i))
-#define FN_ENTRY_SETUP GA(0x7100653240ULL)               /* (FighterEntry *, init parameter *, flags *): copies 0x70 bytes to entry + 0x70 */
+#define FN_ENTRY_SETUP GA((GUEST_BASE + 0x00653240ull))               /* (FighterEntry *, init parameter *, flags *): copies 0x70 bytes to entry + 0x70 */
 static ImportFn g_orig_entry_setup;
 static void research_entry_setup(Ctx *c, void *user) {
     (void)user;
@@ -278,7 +278,7 @@ static void research_entry_setup(Ctx *c, void *user) {
  * State: +0x78 player type (0 human, 1 CPU, 2 amiibo, 3 none), +0x88 the ui_chara id (0xc1 << 56 | hash40("ui_chara_<name>")),
  * +0x90 colour, +0x224 CPU level. Record: +0 ui_chara id, +8 fighter kind, +0xa type, +0x19 colour, +0x79 CPU level.
  * The choice is replaced in the STATE before the game's own function runs, so everything it derives is the game's. */
-#define FN_PLAYER_RECORD GA(0x7101788260ULL)
+#define FN_PLAYER_RECORD GA((GUEST_BASE + 0x01788260ull))
 static uint64_t hash40(const char *s) {
     uint32_t crc = 0xffffffffu; size_t n = strlen(s);
     for (size_t i = 0; i < n; i++) { crc ^= (uint8_t)s[i]; for (int k = 0; k < 8; k++) crc = (crc >> 1) ^ (0xedb88320u & (0u - (crc & 1))); }
@@ -314,9 +314,9 @@ static void hs_fill_empty(uint64_t st, int idx) {
  * builder reads the kind's last byte + 0x2f / + 0x3f / + 0x4b into record + 0x48). (hs12 read one pointer too few: it always
  * got the default profile.) */
 static uint64_t prof_ptr(uint32_t prof) {
-    uint64_t def = GA(0x7105313518ULL);
+    uint64_t def = GA((GUEST_BASE + 0x05313518ull));
     if (prof >= 0x3d) return def;
-    uint64_t x0 = sr64(GA(0x7105313510ULL)), x = x0 ? sr64(x0) : 0;
+    uint64_t x0 = sr64(GA((GUEST_BASE + 0x05313510ull))), x = x0 ? sr64(x0) : 0;
     if (!x || rd8(x) != 0) return def;
     uint64_t a = sr64(x + 0x58), b = a ? sr64(a) : 0, q = b ? sr64(b) : 0;
     uint64_t p = q ? q + 0xf7d8ull * prof : 0;
@@ -334,12 +334,12 @@ static uint64_t prof_ptr(uint32_t prof) {
 static uint8_t g_lwr_ctl[2][LWR_CTL + 2];      /* + LWR_CTL: the option byte; + LWR_CTL + 1: 1 = the player's own controller is a GameCube one */ static int g_lwr_ctl_ok, g_lwr_ctl_applied;
 static void lwr_own_controls(uint64_t st, uint8_t out[LWR_CTL + 2]) {
     uint32_t prof = rd32(st + 0x214), slot = rd32(st + 0x210);
-    uint64_t p = rd8(st + 0x450) && rd32(st + 0x78) == 0 ? prof_ptr(prof) : GA(0x7105313518ULL);
+    uint64_t p = rd8(st + 0x450) && rd32(st + 0x78) == 0 ? prof_ptr(prof) : GA((GUEST_BASE + 0x05313518ull));
     for (int k = 0; k < LWR_CTL; k++) out[k] = rd8(p + 0x24 + (uint64_t)k);
     uint8_t opt = 0;
     if (rd8(st + 0x450) && rd32(st + 0x78) == 0) {
-        uint64_t ctl = GA(0x7105338830ULL), h = sr64(GA(0x71053388b0ULL));
-        if (slot < 10 && h && rd8(h + 8)) ctl = sr64(GA(0x7105338860ULL) + 8ull * slot);
+        uint64_t ctl = GA((GUEST_BASE + 0x05338830ull)), h = sr64(GA((GUEST_BASE + 0x053388b0ull)));
+        if (slot < 10 && h && rd8(h + 8)) ctl = sr64(GA((GUEST_BASE + 0x05338860ull)) + 8ull * slot);
         uint64_t sub = ctl ? sr64(ctl + 0x10) : 0; uint32_t kind = sub ? rd32(sub + 0x9c) : 0xffffffffu;
         if (ctl && kind < 7 && ((0x66u >> kind) & 1)) opt = rd8(p + 0x3f); else if (ctl && kind - 3 < 2) opt = rd8(p + 0x4b); else if (ctl && kind == 7) opt = rd8(p + 0x2f);
     }
@@ -355,7 +355,7 @@ static void controls_fill_hook(Ctx *c, void *user) {
     (void)user;
     g_orig_controls_fill(c);
     if (!g_hs_lwr || !g_lwr_ctl_ok || g_lwr_ctl_applied) return;
-    uint64_t o = sr64(GA(0x71052c40f0ULL)); if (!o) return;
+    uint64_t o = sr64(GA((GUEST_BASE + 0x052c40f0ull))); if (!o) return;
     for (int i = 0; i < 2; i++) {
         for (int k = 0; k < LWR_CTL; k++) wr8(o + 0x18 + 0x50ull * (uint64_t)i + (uint64_t)k, g_lwr_ctl[i][k]);
         char t[200]; int n = 0; for (int k = 0; k < LWR_CTL; k++) n += snprintf(t + n, sizeof t - n, "%02x", g_lwr_ctl[i][k]);
@@ -378,11 +378,11 @@ static int hs_layout(uint64_t st, uint16_t out[11]) {
 static void hs_apply(uint64_t st, int idx, uint32_t type_was) {
     if (idx == 0) {
         RbhMatch me; memset(&me, 0, sizeof me);
-        uint32_t cur = rd32(GA(0x7105309968ULL)); uint64_t sel = GA(0x71053097c0ULL) + 0x20ull * (cur < 3 ? cur : 0);
+        uint32_t cur = rd32(GA((GUEST_BASE + 0x05309968ull))); uint64_t sel = GA((GUEST_BASE + 0x053097c0ull)) + 0x20ull * (cur < 3 ? cur : 0);
         me.chara[0] = rd64(st + 0x88); me.colour[0] = rd8(st + 0x90); me.has_layout[0] = (uint8_t)hs_layout(st, me.layout[0]);
         safe_read(sel, me.stage, sizeof me.stage);
-        me.hazards = rd8(GA(0x7105309985ULL)); me.items = rd32(MELEE_INFO + 0x54); me.rule_kind = rd8(st + 5); me.stock = rd8(st + 0xa);
-        me.ctx_seed = rd32(GA(0x710530d380ULL)); safe_read(GA(0x71050c5ad0ULL), me.ctx_hist, sizeof me.ctx_hist); safe_read(MELEE_INFO + 0x420, me.ctx_stage, sizeof me.ctx_stage);   /* (hs12) the stage set-up's inputs (rb_hs.h) */
+        me.hazards = rd8(GA((GUEST_BASE + 0x05309985ull))); me.items = rd32(MELEE_INFO + 0x54); me.rule_kind = rd8(st + 5); me.stock = rd8(st + 0xa);
+        me.ctx_seed = rd32(GA((GUEST_BASE + 0x0530d380ull))); safe_read(GA((GUEST_BASE + 0x050c5ad0ull)), me.ctx_hist, sizeof me.ctx_hist); safe_read(MELEE_INFO + 0x420, me.ctx_stage, sizeof me.ctx_stage);   /* (hs12) the stage set-up's inputs (rb_hs.h) */
         if (getenv("SSBU_RB_NET_WATCH")) { uint64_t off = strtoull(getenv("SSBU_RB_NET_WATCH"), NULL, 16); if (off <= 1) off = 0x98;      /* (hs12: =<hex offset in the match block>) */
             uint64_t w[1] = {MELEE_INFO + (off & ~7ull)}; printf("[rbnet] research: match block + 0x%llx at the handshake = %016llx\n", (unsigned long long)(off & ~7ull), (unsigned long long)rd64(w[0])); debug_watch(w, 1); }
         g_hs_ok = rbn_handshake(&me, &g_hs_m); g_hs_local = 0;
@@ -398,14 +398,14 @@ static void hs_apply(uint64_t st, int idx, uint32_t type_was) {
         if (g_hs_ok && !g_hs_local) {
             if (!g_hs_lwr) {                              /* (R3 lwr: a room's match: the stage, hazards and items are the room's, the same on both PCs) */
             for (int k = 0; k < 0x20; k++) wr8(sel + (uint64_t)k, g_hs_m.stage[k]);
-            wr8(GA(0x7105309985ULL), g_hs_m.hazards); wr32(MELEE_INFO + 0x54, g_hs_m.items);
+            wr8(GA((GUEST_BASE + 0x05309985ull)), g_hs_m.hazards); wr32(MELEE_INFO + 0x54, g_hs_m.items);
             }
             /* (hs12) the stage set-up's inputs as the host had them (rb_hs.h: run tw5, a stage variation chosen from each game's own history) */
             {   int d = 0; uint8_t h[0x60], stg[0xb0];
-                safe_read(GA(0x71050c5ad0ULL), h, sizeof h); safe_read(MELEE_INFO + 0x420, stg, sizeof stg);
-                d = (rd32(GA(0x710530d380ULL)) != g_hs_m.ctx_seed) + (memcmp(h, g_hs_m.ctx_hist, sizeof h) != 0) * 2 + (memcmp(stg, g_hs_m.ctx_stage, sizeof stg) != 0) * 4;
-                wr32(GA(0x710530d380ULL), g_hs_m.ctx_seed);
-                for (int k = 0; k < (int)sizeof g_hs_m.ctx_hist; k++) wr8(GA(0x71050c5ad0ULL) + (uint64_t)k, g_hs_m.ctx_hist[k]);
+                safe_read(GA((GUEST_BASE + 0x050c5ad0ull)), h, sizeof h); safe_read(MELEE_INFO + 0x420, stg, sizeof stg);
+                d = (rd32(GA((GUEST_BASE + 0x0530d380ull))) != g_hs_m.ctx_seed) + (memcmp(h, g_hs_m.ctx_hist, sizeof h) != 0) * 2 + (memcmp(stg, g_hs_m.ctx_stage, sizeof stg) != 0) * 4;
+                wr32(GA((GUEST_BASE + 0x0530d380ull)), g_hs_m.ctx_seed);
+                for (int k = 0; k < (int)sizeof g_hs_m.ctx_hist; k++) wr8(GA((GUEST_BASE + 0x050c5ad0ull)) + (uint64_t)k, g_hs_m.ctx_hist[k]);
                 for (int k = 0; k < (int)sizeof g_hs_m.ctx_stage; k++) wr8(MELEE_INFO + 0x420 + (uint64_t)k, g_hs_m.ctx_stage[k]);
                 printf("[rbnet] handshake: the stage set-up's inputs taken from the host (here they differed: seed word %s, history %s, stage block %s)\n", d & 1 ? "yes" : "no", d & 2 ? "yes" : "no", d & 4 ? "yes" : "no"); }
             /* the match's random seed: after this hook the game's set-up 0x71014d8620 stores the next value of the global
@@ -413,7 +413,7 @@ static void hs_apply(uint64_t st, int idx, uint32_t type_was) {
              * + 0x98 (at 0x71014d8f00..2c, when block + 0x9c is set), and the fight's script generators are seeded from it
              * (found with SSBU_RB_NET_WATCH, runs hs4 / hs5: equal + 0x98 at the handshake, different after that store).
              * Both games set that generator from the agreed seed here. */
-            {   uint64_t g = GA(0x71052381c0ULL), z = g_hs_m.seed;
+            {   uint64_t g = GA((GUEST_BASE + 0x052381c0ull)), z = g_hs_m.seed;
                 printf("[rbnet] handshake: the global generator %llx was %08x %08x %08x %08x; set from the agreed seed\n", (unsigned long long)g, rd32(g), rd32(g + 4), rd32(g + 8), rd32(g + 12));
                 for (int k = 0; k < 4; k++) { z += 0x9E3779B97F4A7C15ull; uint64_t y = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull; y = (y ^ (y >> 27)) * 0x94D049BB133111EBull; y ^= y >> 31; wr32(g + 4ull * k, (uint32_t)y | (k == 0)); }
                 fflush(stdout); }
@@ -461,7 +461,7 @@ static void hs_apply(uint64_t st, int idx, uint32_t type_was) {
                         printf("[rbnet] room match: controller kinds: player 1 %s, player 2 %s (ports 1 / 2 shown so on this PC)\n", g_lwr_ctl[0][LWR_CTL + 1] ? "GameCube" : "Pro", g_lwr_ctl[1][LWR_CTL + 1] ? "GameCube" : "Pro"); } }
                 if (local == 1) { has = own_has; memcpy(lay, own, sizeof lay); } else if (got) { has = other_has; memcpy(lay, other, sizeof lay); }
             }
-            if (!has) { uint64_t p = GA(0x7105313518ULL); for (int k = 0; k < 11; k++) lay[k] = rd16(p + 0xc + 2ull * k); }      /* (the game's default profile) */
+            if (!has) { uint64_t p = GA((GUEST_BASE + 0x05313518ull)); for (int k = 0; k < 11; k++) lay[k] = rd16(p + 0xc + 2ull * k); }      /* (the game's default profile) */
             printf("[rbnet] room match: player %d (%s): ui_chara %016llx colour %u; panel state: name tag %d, network player %d, controller slot %d, profile %d -> controller slot %d, a local human\n", idx + 1,
                    idx == local ? "this game's player" : "the other game's player", (unsigned long long)rd64(st + 0x88), rd8(st + 0x90), rd8(st + 0x450), rd8(st + 0x451), (int)rd32(st + 0x210), (int)rd32(st + 0x214), idx);
             wr8(st + 0x450, 1); wr8(st + 0x451, 0); wr32(st + 0x210, (uint32_t)idx); wr32(st + 0x214, 0xffffffffu);
@@ -521,9 +521,9 @@ static void match_player_hook(Ctx *c, void *user) {
         /* the stage choice: the game reads it right after the player records, in the same function (0x7102311a24..): three
          * entries of 0x20 bytes at 0x71053097c0, the current one's index at 0x7105309968: +0 ui_stage id (0x69 << 56 | hash40),
          * +8 form (0 normal, 1 battlefield, 2 omega), +0xc a flag word, +0x10 a second id. The rule header (match block + 0..) is filled already. */
-        uint32_t cur = rd32(GA(0x7105309968ULL)); uint64_t sel = GA(0x71053097c0ULL) + 0x20ull * (cur < 3 ? cur : 0);
+        uint32_t cur = rd32(GA((GUEST_BASE + 0x05309968ull))); uint64_t sel = GA((GUEST_BASE + 0x053097c0ull)) + 0x20ull * (cur < 3 ? cur : 0);
         printf("debug match: stage choice of the screens: entry %u: ui_stage %llx form %u flag %x second id %llx; byte 7105309985 = %u; rule: stock %u item appear %u\n", cur,
-               (unsigned long long)rd64(sel), rd32(sel + 8), rd32(sel + 0xc), (unsigned long long)rd64(sel + 0x10), rd8(GA(0x7105309985ULL)), rd8(MELEE_INFO + 0x4c), rd32(MELEE_INFO + 0x54));
+               (unsigned long long)rd64(sel), rd32(sel + 8), rd32(sel + 0xc), (unsigned long long)rd64(sel + 0x10), rd8(GA((GUEST_BASE + 0x05309985ull))), rd8(MELEE_INFO + 0x4c), rd32(MELEE_INFO + 0x54));
         if (g_dm.stage[0]) {
             const char *sn = g_dm.stage; char nm[80];
             if (!strcmp(sn, "fd") || !strcmp(sn, "final_destination")) sn = "end"; else if (!strcmp(sn, "battlefield")) sn = "battle_field";
@@ -531,11 +531,11 @@ static void match_player_hook(Ctx *c, void *user) {
             wr64(sel, 0x6900000000000000ull | hash40(nm));
         }
         if (g_dm_form >= 0) wr32(sel + 8, (uint32_t)g_dm_form);
-        if (g_dm_hazards >= 0) wr8(GA(0x7105309985ULL), (uint8_t)g_dm_hazards);
+        if (g_dm_hazards >= 0) wr8(GA((GUEST_BASE + 0x05309985ull)), (uint8_t)g_dm_hazards);
         if (g_dm.items >= 0) wr32(MELEE_INFO + 0x54, g_dm.items ? 2u : 0u);
     }
     if (idx == 0) { void nnhid_lwr_styles(int on, int gc0, int gc1); nnhid_lwr_styles(0, 0, 0); }      /* (R3 lwr) a new set-up: the ports in their own kinds again */
-    if (idx == 0) { void rbn_set_setup_waiting(int waiting); rbn_set_setup_waiting(c->x[30] == GA(0x71017911dcULL)); }      /* (R3 lwr) a Local Wireless room's waiting-stage fight: built from its own set-up (runs lwres2 / lwres3: return address 0x71017911dc; the room's match and the select screens: 0x710178f498) */
+    if (idx == 0) { void rbn_set_setup_waiting(int waiting); rbn_set_setup_waiting(c->x[30] == GA((GUEST_BASE + 0x017911dcull))); }      /* (R3 lwr) a Local Wireless room's waiting-stage fight: built from its own set-up (runs lwres2 / lwres3: return address 0x71017911dc; the room's match and the select screens: 0x710178f498) */
     if (g_hs_wanted) hs_apply(st, idx, type_was);       /* R3: the match both online games agreed (rb_net.c handshake) */
     if (idx == 1) g_dm_state1_ok = safe_read(st, g_dm_state1, sizeof g_dm_state1);
     g_orig_player_record(c);
@@ -544,7 +544,7 @@ static void match_player_hook(Ctx *c, void *user) {
     if (getenv("SSBU_DEBUG_P1PROFILE") && idx == 0) {     /* (R3 lwr, research) player 1's name-tag profile index forced (=<n>), or (=c<n>) profile n's
                                                            * control bytes + 0x24 .. + 0x50 copied over player 1's own profile's (in memory only, this run) */
         const char *e = getenv("SSBU_DEBUG_P1PROFILE");
-        uint64_t x0 = sr64(GA(0x7105313510ULL)), x = x0 ? sr64(x0) : 0, a = x ? sr64(x + 0x58) : 0, b = a ? sr64(a) : 0, q = b ? sr64(b) : 0;
+        uint64_t x0 = sr64(GA((GUEST_BASE + 0x05313510ull))), x = x0 ? sr64(x0) : 0, a = x ? sr64(x + 0x58) : 0, b = a ? sr64(a) : 0, q = b ? sr64(b) : 0;
         if (e[0] == 'c' && q) { uint32_t from = (uint32_t)atoi(e + 1), own = rd32(st + 0x214);
             if (own < 0x3d) for (int k = 0x24; k < 0x50; k++) wr8(q + 0xf7d8ull * own + k, rd8(q + 0xf7d8ull * from + k));
             printf("debug ctrl: research: profile %u's control bytes copied over player 1's profile %u\n", from, own); }
@@ -556,20 +556,20 @@ static void match_player_hook(Ctx *c, void *user) {
         uint64_t w[1] = {MELEE_INFO + 0x500}; debug_watch(w, 1); fflush(stdout);
     }
     if (getenv("SSBU_DEBUG_CTRLWATCH") && idx == 0) {     /* (R3 lwr, research) who writes the controls singleton's (0x71052c40f0) players 1 / 2 blocks */
-        uint64_t o = sr64(GA(0x71052c40f0ULL));
+        uint64_t o = sr64(GA((GUEST_BASE + 0x052c40f0ull)));
         hex_lines("debug ctrl: singleton at player 1's record", o, 0x120);
         if (o) { uint64_t w[2] = {o + 0x18, o + 0x68}; debug_watch(w, 2); }
         fflush(stdout);
     }
     if (getenv("SSBU_DEBUG_CTRLDUMP") && idx <= 1) {      /* (R3 lwr, research) the player's name-tag profile and its controller slot's objects */
         uint32_t prof = rd32(st + 0x214), slot = rd32(st + 0x210); char t[80];
-        uint64_t x0 = sr64(GA(0x7105313510ULL)), x = x0 ? sr64(x0) : 0, a = x ? sr64(x + 0x58) : 0, b = a ? sr64(a) : 0, q = b ? sr64(b) : 0;
-        if (idx == 0) hex_lines("debug ctrl:   default profile", GA(0x7105313518ULL), 0x100);
-        if (idx == 0) for (uint32_t k = 0; k < 0x3d; k++) { uint64_t pp = prof_ptr(k); if (pp == GA(0x7105313518ULL)) continue; char nm[24]; int j; for (j = 0; j < 10 && rd16(pp + 0xc + 2ull * j); j++) nm[j] = (char)rd16(pp + 0xc + 2ull * j); nm[j] = 0;
+        uint64_t x0 = sr64(GA((GUEST_BASE + 0x05313510ull))), x = x0 ? sr64(x0) : 0, a = x ? sr64(x + 0x58) : 0, b = a ? sr64(a) : 0, q = b ? sr64(b) : 0;
+        if (idx == 0) hex_lines("debug ctrl:   default profile", GA((GUEST_BASE + 0x05313518ull)), 0x100);
+        if (idx == 0) for (uint32_t k = 0; k < 0x3d; k++) { uint64_t pp = prof_ptr(k); if (pp == GA((GUEST_BASE + 0x05313518ull))) continue; char nm[24]; int j; for (j = 0; j < 10 && rd16(pp + 0xc + 2ull * j); j++) nm[j] = (char)rd16(pp + 0xc + 2ull * j); nm[j] = 0;
             char t[100]; int n = 0; for (int b2 = 0; b2 < 0x2b; b2++) n += snprintf(t + n, sizeof t - n, "%02x", rd8(pp + 0x24 + (uint64_t)b2)); printf("debug ctrl: profile %u \"%s\": %s\n", k, nm, t); }
         printf("debug ctrl: player %d: profile %d (table %llx) slot %d 0x450 %d 0x451 %d\n", idx, (int)prof, (unsigned long long)q, (int)slot, rd8(st + 0x450), rd8(st + 0x451));
         if (q && prof < 0x3d) { snprintf(t, sizeof t, "debug ctrl:   p%d profile", idx); hex_lines(t, q + 0xf7d8ull * prof, 0x100); }
-        if (slot < 10) { uint64_t o = sr64(GA(0x7105338860ULL) + 8ull * slot); snprintf(t, sizeof t, "debug ctrl:   p%d slot obj", idx); hex_lines(t, o, 0x40);
+        if (slot < 10) { uint64_t o = sr64(GA((GUEST_BASE + 0x05338860ull)) + 8ull * slot); snprintf(t, sizeof t, "debug ctrl:   p%d slot obj", idx); hex_lines(t, o, 0x40);
             for (int k = 0; k < 4; k++) { snprintf(t, sizeof t, "debug ctrl:   p%d slot sub%d", idx, k); hex_lines(t, sr64(o + 0x10 + 8ull * k), 0x100); } }
         fflush(stdout);
     }
@@ -657,7 +657,7 @@ static DWORD WINAPI dump_thread(LPVOID arg) {
  *   SSBU_DEBUG_PANELS=1      a log line whenever entry 0 or 1 changes (=2: also a write watch on their types, guest frames)
  *   SSBU_RB_NET_P2NONE=1     (test) entry 1 copied as "none" whatever the save says (a save without a CPU panel)
  *   SSBU_RB_NET_AUTOP2=0|1   off / on (default: on when the handshake is wanted) */
-#define PANEL(i) (GA(0x7105307770ULL) + 0x1c8ull * (uint64_t)(i))
+#define PANEL(i) (GA((GUEST_BASE + 0x05307770ull)) + 0x1c8ull * (uint64_t)(i))
 static ImportFn g_orig_panel_copy;
 static int g_p2none = -1, g_autop2 = -1; static volatile LONG g_autop2_made;
 static void panel_copy_hook(Ctx *c, void *user) {
@@ -711,12 +711,12 @@ void debug_mode_init(void) {
     g_hs_wanted = rbn_handshake_wanted();
     {   const char *e = getenv("SSBU_RB_NET_P2NONE"), *a = getenv("SSBU_RB_NET_AUTOP2");      /* (hs12) the select screen's player 2 for an online match */
         g_p2none = e && atoi(e) > 0; g_autop2 = a && a[0] ? atoi(a) > 0 : g_hs_wanted;
-        if (g_p2none || g_autop2) printf("debug match: hook on the select screen's table copy %llx: id %d (auto player 2 %s%s)\n", GA(0x710179e440ULL), hook_install(GA(0x710179e440ULL), panel_copy_hook, NULL, &g_orig_panel_copy),
+        if (g_p2none || g_autop2) printf("debug match: hook on the select screen's table copy %llx: id %d (auto player 2 %s%s)\n", GA((GUEST_BASE + 0x0179e440ull)), hook_install(GA((GUEST_BASE + 0x0179e440ull)), panel_copy_hook, NULL, &g_orig_panel_copy),
                                          g_autop2 ? "on" : "off", g_p2none ? "; test: entry 1 copied as none" : ""); }
     if (getenv("SSBU_DEBUG_MATCH") || g_dm_list || g_hs_wanted) {
         if (getenv("SSBU_DEBUG_MATCH")) parse_match(getenv("SSBU_DEBUG_MATCH"));
         printf("debug match: hook on the player record builder %llx: id %d\n", FN_PLAYER_RECORD, hook_install(FN_PLAYER_RECORD, match_player_hook, NULL, &g_orig_player_record));
-        if (g_hs_wanted) printf("debug match: hook on the match controls set-up %llx: id %d (R3 lwr: Local Wireless room matches, each player's own controls)\n", (unsigned long long)GA(0x7101780440ULL), hook_install(GA(0x7101780440ULL), controls_fill_hook, NULL, &g_orig_controls_fill));
+        if (g_hs_wanted) printf("debug match: hook on the match controls set-up %llx: id %d (R3 lwr: Local Wireless room matches, each player's own controls)\n", (unsigned long long)GA((GUEST_BASE + 0x01780440ull)), hook_install(GA((GUEST_BASE + 0x01780440ull)), controls_fill_hook, NULL, &g_orig_controls_fill));
     }
     if (getenv("SSBU_DEBUG_RESEARCH")) printf("debug research: hook on the entry set-up: id %d\n", hook_install(FN_ENTRY_SETUP, research_entry_setup, NULL, &g_orig_entry_setup));
     if (getenv("SSBU_DEBUG_DUMP") || g_dm.text[0] || g_end_limit ||getenv("SSBU_DEBUG_RESEARCH") || getenv("SSBU_DEBUG_WATCHENTRY")) CreateThread(NULL, 0, dump_thread, NULL, 0, NULL);

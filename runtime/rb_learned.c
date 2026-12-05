@@ -403,9 +403,9 @@ static void ls_init(void) {                              /* r1_init */
         fclose(f);
     } else {                                             /* rt_big3 (R4 section 8.0 item 4: IDENTICAL on 12 matches, 11 fighters) */
         static const uint64_t big3[3][2] = {
-            {0x7103816944ull, 0},                        /* the graphics 16 MB buffer */
-            {0x7103559e08ull, 0x71000a3fd8ull},          /* an 8 MB block */
-            {0x7103760cf8ull, 0x7100081980ull},          /* the 1.4 MB blocks */
+            {(GUEST_BASE + 0x03816944ull), 0},                        /* the graphics 16 MB buffer */
+            {(GUEST_BASE + 0x03559e08ull), (GUEST_BASE + 0x000a3fd8ull)},          /* an 8 MB block */
+            {(GUEST_BASE + 0x03760cf8ull), (GUEST_BASE + 0x00081980ull)},          /* the 1.4 MB blocks */
         };
         for (int i = 0; i < 3; i++) { g_lps[g_lps_n][0] = GA(big3[i][0]); g_lps[g_lps_n][1] = big3[i][1] ? GA(big3[i][1]) : 0; g_lps_n++; }
         fn = "the built-in list (rt_big3)";
@@ -416,11 +416,11 @@ static void ls_init(void) {                              /* r1_init */
         g_lpm = VirtualAlloc((void *)(uintptr_t)hint, sizeof(LpMeta), MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
     g_lpb_p = calloc(LPB_N, 8); g_lpb_s = calloc(LPB_N, 2);
     if (!g_lp || !g_lpm) { LOG("r1: LS: presentation pool: allocation FAILED: off\n"); g_lps_n = 0; return; }
-    int h = !!hook_install(GA(0x710392dce0ull), lph_aa, NULL, &g_lpo_aa);
-    h += !!hook_install(GA(0x710392dc40ull), lph_pm, NULL, &g_lpo_pm);
-    h += !!hook_install(GA(0x710392dd80ull), lph_ra, NULL, &g_lpo_ra);
-    h += !!hook_install(GA(0x710392e590ull), lph_fr, NULL, &g_lpo_fr);
-    h += !!hook_install(GA(0x710392e8a0ull), lph_ms, NULL, &g_lpo_ms);
+    int h = !!hook_install(GA((GUEST_BASE + 0x0392dce0ull)), lph_aa, NULL, &g_lpo_aa);
+    h += !!hook_install(GA((GUEST_BASE + 0x0392dc40ull)), lph_pm, NULL, &g_lpo_pm);
+    h += !!hook_install(GA((GUEST_BASE + 0x0392dd80ull)), lph_ra, NULL, &g_lpo_ra);
+    h += !!hook_install(GA((GUEST_BASE + 0x0392e590ull)), lph_fr, NULL, &g_lpo_fr);
+    h += !!hook_install(GA((GUEST_BASE + 0x0392e8a0ull)), lph_ms, NULL, &g_lpo_ms);
     LOG("r1: LS: presentation pool on: %d sites from %s, blocks %p + %.0f GB (never saved), bookkeeping %p + %.1f MB (saved with the state), jemalloc hooks %d of 5\n", g_lps_n, fn, (void *)g_lp, LP_RES / 1073741824.0, (void *)g_lpm, sizeof(LpMeta) / 1048576.0, h);
 }
 static void ls_report(void) {

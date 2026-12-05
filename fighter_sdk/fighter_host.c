@@ -1170,7 +1170,7 @@ static long long g_fh_poll_hist[4]; static unsigned long g_fh_poll_tid;
 static long long g_fh_drop_calls, g_fh_drop_frames, g_fh_frame_ends;
 static uint64_t fh_fnv(uint64_t h, const void *p, size_t n) { const uint8_t *b = p; while (n--) { h ^= *b++; h *= 0x100000001b3ull; } return h; }
 static uint64_t fh_rng_base(void) {
-    uint64_t p = rd64(GA(0x71052c25b0ull));
+    uint64_t p = rd64(GA((GUEST_BASE + 0x052c25b0ull)));
     if (p) p = rd64(p);
     if (p) p = rd64(p);
     return p;
@@ -1202,7 +1202,7 @@ static void fh_hook(Ctx *c, void *user) {
                             wr32(rb + 0x14ull * i, (uint32_t)z | 1u); wr32(rb + 0x14ull * i + 4, (uint32_t)(z >> 32)); wr32(rb + 0x14ull * i + 8, (uint32_t)y); wr32(rb + 0x14ull * i + 12, (uint32_t)(y >> 32)); wr32(rb + 0x14ull * i + 16, 0);
                         }
                         printf("[fight] SSBU_RB_NET: the 9 script random generators set from the agreed match seed %016llx, counters 0\n", (unsigned long long)ms);
-                        if (getenv("SSBU_RB_NET_WATCH")) { void debug_watch(const uint64_t *a, int n); uint64_t w[2] = {rb, GA(0x71052c41b0ull) + 0x98}; debug_watch(w, 2); }   /* research: who writes the generators / match block + 0x98 next */
+                        if (getenv("SSBU_RB_NET_WATCH")) { void debug_watch(const uint64_t *a, int n); uint64_t w[2] = {rb, GA((GUEST_BASE + 0x052c41b0ull)) + 0x98}; debug_watch(w, 2); }   /* research: who writes the generators / match block + 0x98 next */
                     } else {
                     for (int i = 0; i < 9; i++) {
                         wr32(rb + 0x14ull * i, 0x12345678u + 0x9E3779B9u * (unsigned)i); wr32(rb + 0x14ull * i + 4, 0x2468ACE1u ^ (unsigned)i);
@@ -1316,8 +1316,8 @@ static void fight_hash_start(void) {
     if (h && h[0] && h[0] != '0') g_fh_out = strcmp(h, "1") == 0 ? stdout : fopen(h, "w");
     int id = hook_install_name("_ZN7lua2cpp16L2CFighterCommon31sys_line_system_control_fighterEv", fh_hook, NULL, &g_fh_orig);
     printf("[fight] SSBU_FIGHT_HASH %s, SSBU_DETERMINISTIC %d (off mask %d); hook on the fighters' frame line: %s\n", g_fh_out ? "on" : "off", g_fh_det, g_fh_detoff, id ? "installed or waiting for lua2cpp_common" : hook_error());
-    if (g_fh_det) printf("[fight] SSBU_DETERMINISTIC: hook on the frame end %llx (dropped refreshes -> extra logic frames): %s\n", (unsigned long long)GA(0x710386fc30ull),
-                         hook_install(GA(0x710386fc30ull), fh_frame_end, NULL, &g_fh_orig_frame_end) ? "installed" : hook_error());
+    if (g_fh_det) printf("[fight] SSBU_DETERMINISTIC: hook on the frame end %llx (dropped refreshes -> extra logic frames): %s\n", (unsigned long long)GA((GUEST_BASE + 0x0386fc30ull)),
+                         hook_install(GA((GUEST_BASE + 0x0386fc30ull)), fh_frame_end, NULL, &g_fh_orig_frame_end) ? "installed" : hook_error());
     atexit(fh_exit);
 }
 static void fd_exit(void) { printf("[debug] %lld commands executed, %lld frames skipped because a differential recording was open\n", g_fd_done, g_fd_waited); fflush(stdout); }

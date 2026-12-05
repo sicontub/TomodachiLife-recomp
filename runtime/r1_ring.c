@@ -721,13 +721,13 @@ static void rgs_step(Ctx *c) {
  * calls (real and re-run passes) without skipping anything. */
 typedef struct { uint64_t a; int grp; uint64_t ret; ImportFn orig; long long n[2], sk; double ms[2]; } RgsLite;
 static RgsLite g_rgl_h[] = {
-    {0x710361d040ull, 1, 0}, {0x71036186d0ull, 1, 0}, {0x7103864700ull, 1, 0}, {0x7103619080ull, 1, 0}, {0x7103618b80ull, 1, 0},
-    {0x7103632850ull, 2, 0}, {0x710361e7e0ull, 2, 0}, {0x71035c13d0ull, 2, 0},
-    {0x7103575fa0ull, 4, 0}, {0x7103575c60ull, 4, 0}, {0x71035763c0ull, 4, 0}, {0x7103593c40ull, 4, 0},
-    {0x71037857f0ull, 8, 0},
-    {0x71036f2c00ull, 16, 0}, {0x71036f2d40ull, 16, 0}, {0x71036e6e00ull, 16, 0}, {0x71036f7410ull, 16, 1},
-    {0x7103618ef0ull, 32, 0},
-    {0x710356d7a0ull, 64, 0},
+    {(GUEST_BASE + 0x0361d040ull), 1, 0}, {(GUEST_BASE + 0x036186d0ull), 1, 0}, {(GUEST_BASE + 0x03864700ull), 1, 0}, {(GUEST_BASE + 0x03619080ull), 1, 0}, {(GUEST_BASE + 0x03618b80ull), 1, 0},
+    {(GUEST_BASE + 0x03632850ull), 2, 0}, {(GUEST_BASE + 0x0361e7e0ull), 2, 0}, {(GUEST_BASE + 0x035c13d0ull), 2, 0},
+    {(GUEST_BASE + 0x03575fa0ull), 4, 0}, {(GUEST_BASE + 0x03575c60ull), 4, 0}, {(GUEST_BASE + 0x035763c0ull), 4, 0}, {(GUEST_BASE + 0x03593c40ull), 4, 0},
+    {(GUEST_BASE + 0x037857f0ull), 8, 0},
+    {(GUEST_BASE + 0x036f2c00ull), 16, 0}, {(GUEST_BASE + 0x036f2d40ull), 16, 0}, {(GUEST_BASE + 0x036e6e00ull), 16, 0}, {(GUEST_BASE + 0x036f7410ull), 16, 1},
+    {(GUEST_BASE + 0x03618ef0ull), 32, 0},
+    {(GUEST_BASE + 0x0356d7a0ull), 64, 0},
 };
 #define RGL_N ((int)(sizeof g_rgl_h / sizeof g_rgl_h[0]))
 static int g_rgs_lite; static uint64_t g_rgl_lo, g_rgl_hi;
@@ -787,8 +787,8 @@ static void rgp_wait_note(uint64_t lr, double dt) {      /* from ra_kick: a job-
     RgpE *w = rgp_slot(g_rgpw, 64, lr | (3ull << 62)); if (w) { w->n[g_ra_phase == 2]++; w->incl[g_ra_phase == 2] += dt; }
 }
 static void rgp_init(void) {
-    g_rgp_xa[0] = GA(0x71036676e0ull); g_rgp_xa[1] = GA(0x710375ea70ull); g_rgp_xa[2] = GA(0x710355b540ull); g_rgp_xa[3] = GA(0x7103569c70ull);
-    int a = hook_install(GA(0x7103724a80ull), rgp_tree, NULL, &g_rgp_orig_tree), b = hook_install(GA(0x7103548240ull), rgp_run, NULL, &g_rgp_orig_run), x = 0;
+    g_rgp_xa[0] = GA((GUEST_BASE + 0x036676e0ull)); g_rgp_xa[1] = GA((GUEST_BASE + 0x0375ea70ull)); g_rgp_xa[2] = GA((GUEST_BASE + 0x0355b540ull)); g_rgp_xa[3] = GA((GUEST_BASE + 0x03569c70ull));
+    int a = hook_install(GA((GUEST_BASE + 0x03724a80ull)), rgp_tree, NULL, &g_rgp_orig_tree), b = hook_install(GA((GUEST_BASE + 0x03548240ull)), rgp_run, NULL, &g_rgp_orig_run), x = 0;
     for (int i = 0; i < RGP_NX; i++) x += hook_install(g_rgp_xa[i], rgp_x, (void *)(intptr_t)i, &g_rgp_orig_x[i]);
     LOG("r1: RB SIM profile 2: task tree walker %s, job runner %s, %d of %d single functions\n", a ? "hooked" : "FAILED", b ? "hooked" : "FAILED", x, RGP_NX);
 }
@@ -896,7 +896,7 @@ static void rgs_lite_init(void) {
     const char *e = getenv("SSBU_RB_SIM_LITE"); g_rgs_lite = e ? atoi(e) : 0; g_rgs_prof = getenv("SSBU_RB_SIM_PROF") ? atoi(getenv("SSBU_RB_SIM_PROF")) : 0;
     if (g_rgs_prof == 2) rgp_init();
     if (!g_rgs_lite && !g_rgs_prof) return;
-    g_rgl_lo = GA(0x7103747270ull); g_rgl_hi = GA(0x710374e000ull);
+    g_rgl_lo = GA((GUEST_BASE + 0x03747270ull)); g_rgl_hi = GA((GUEST_BASE + 0x0374e000ull));
     int ok = 0;
     for (int i = 0; i < RGL_N; i++) if ((g_rgs_prof || (g_rgs_lite & g_rgl_h[i].grp)) && hook_install(GA(g_rgl_h[i].a), rgs_lite_hook, &g_rgl_h[i], &g_rgl_h[i].orig)) ok++;
     LOG("r1: RB SIM logic-only re-run: skip mask %d, profile %d: %d hooks installed\n", g_rgs_lite, g_rgs_prof, ok);

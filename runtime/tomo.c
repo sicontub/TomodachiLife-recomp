@@ -1443,9 +1443,9 @@ int hook_install(uint64_t addr, void (*repl)(Ctx *, void *), void *user, ImportF
 /* The game addresses written here are 1.0.0's (main's code 0x25ce6a0 bytes). Update v262144 (code 0x256d250 bytes) has the
  * same functions elsewhere (found by their code; the struct offsets they use are unchanged). Any other build gets no hook. */
 static int tomo_hook(uint64_t a, void (*repl)(Ctx *, void *), ImportFn *orig) {
-    static const uint64_t v262144[][2] = {{0x71008ce838ull, 0x7100897d48ull}, {0x71006ec3c0ull, 0x71006ce020ull},
-        {0x710022dce0ull, 0x7100241170ull}, {0x71005e1ffcull, 0x71005824b8ull}, {0x71001e68c0ull, 0x7100232360ull},
-        {0x710028b2b8ull, 0x710027f474ull}, {0x710044d090ull, 0x710044c118ull}, {0x710026dca0ull, 0x710026eef0ull}, {0x7101bc8588ull, 0x7101b6ee28ull}, {0x7100ab7090ull, 0x7100a5ea20ull}};
+    static const uint64_t v262144[][2] = {{(GUEST_BASE + 0x008ce838ull), (GUEST_BASE + 0x00897d48ull)}, {(GUEST_BASE + 0x006ec3c0ull), (GUEST_BASE + 0x006ce020ull)},
+        {(GUEST_BASE + 0x0022dce0ull), (GUEST_BASE + 0x00241170ull)}, {(GUEST_BASE + 0x005e1ffcull), (GUEST_BASE + 0x005824b8ull)}, {(GUEST_BASE + 0x001e68c0ull), (GUEST_BASE + 0x00232360ull)},
+        {(GUEST_BASE + 0x0028b2b8ull), (GUEST_BASE + 0x0027f474ull)}, {(GUEST_BASE + 0x0044d090ull), (GUEST_BASE + 0x0044c118ull)}, {(GUEST_BASE + 0x0026dca0ull), (GUEST_BASE + 0x0026eef0ull)}, {(GUEST_BASE + 0x01bc8588ull), (GUEST_BASE + 0x01b6ee28ull)}, {(GUEST_BASE + 0x00ab7090ull), (GUEST_BASE + 0x00a5ea20ull)}};
     uint64_t at = 0;
     if (g_main.text_size == 0x25ce6a0) at = a;
     else if (g_main.text_size == 0x256d250)
@@ -1613,7 +1613,7 @@ static void layout_cam_wide(Ctx *c, void *user) {
 static void persp_install(void) {
     void nvn_wide_camera(void);
     if (getenv("TOMO_WIDE_CAMERA") && getenv("TOMO_WIDE_CAMERA")[0] == '0') return;
-    if (tomo_hook(0x71008ce838ull, persp_wide, &g_persp) && tomo_hook(0x71006ec3c0ull, layout_cam_wide, &g_layout_cam)) nvn_wide_camera();
+    if (tomo_hook((GUEST_BASE + 0x008ce838ull), persp_wide, &g_persp) && tomo_hook((GUEST_BASE + 0x006ec3c0ull), layout_cam_wide, &g_layout_cam)) nvn_wide_camera();
     else printf("widescreen: the camera projection hook is not installed (the 3D view is squeezed instead)\n");
 }
 /* The hand pointer follows the mouse (nnhid.c mouse_poll). [0x710022dce0] (pointer) updates the hand once a frame: it
@@ -1637,8 +1637,8 @@ static volatile LONG g_centred_tick, g_seen_buttons;                      /* whe
  * before. TOMO_MOUSE_DEBUG=1 logs the buttons found. */
 typedef struct { uint64_t hand, guard, type, set_focus, mode; } DlgAddr;
 static const DlgAddr *dlg_addr(void) {
-    static const DlgAddr v100 = {0x71032cd3f8ull, 0x71032da7e0ull, 0x71032da7d8ull, 0x7100702510ull, 0x71004a9f18ull};
-    static const DlgAddr v104 = {0x710326fb08ull, 0x710327cef8ull, 0x710327cef0ull, 0x71006d8a88ull, 0x71005ea248ull};
+    static const DlgAddr v100 = {(GUEST_BASE + 0x032cd3f8ull), (GUEST_BASE + 0x032da7e0ull), (GUEST_BASE + 0x032da7d8ull), (GUEST_BASE + 0x00702510ull), (GUEST_BASE + 0x004a9f18ull)};
+    static const DlgAddr v104 = {(GUEST_BASE + 0x0326fb08ull), (GUEST_BASE + 0x0327cef8ull), (GUEST_BASE + 0x0327cef0ull), (GUEST_BASE + 0x006d8a88ull), (GUEST_BASE + 0x005ea248ull)};
     return g_main.text_size == 0x25ce6a0 ? &v100 : g_main.text_size == 0x256d250 ? &v104 : NULL;
 }
 static uint64_t guest_fn(Ctx *c, uint64_t fn, uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4) {
@@ -1818,7 +1818,7 @@ static void save_now_step(void) {
         if (at == -2) at = getenv("TOMO_SAVE_TEST") ? atoll(getenv("TOMO_SAVE_TEST")) : -1;
         if (at >= 0 && nnhid_seq_polls() >= at) { at = -1; tomo_save_now(); printf("save: asked by TOMO_SAVE_TEST%c", 10); } }
     if (st != 1 && st != 2) return;
-    const uint64_t at = g_main.text_size == 0x25ce6a0 ? 0x710396d0f0ull : g_main.text_size == 0x256d250 ? 0x710390f1a0ull : 0;
+    const uint64_t at = g_main.text_size == 0x25ce6a0 ? (GUEST_BASE + 0x0396d0f0ull) : g_main.text_size == 0x256d250 ? (GUEST_BASE + 0x0390f1a0ull) : 0;
     const uint64_t m = at ? rd64(at) : 0;
     if (!m) { InterlockedExchange(&g_save_st, 4); return; }
     if (st == 1) {
@@ -2007,15 +2007,15 @@ void tomo_pick_stats(double *avg, double *mx, double *raw) { *avg = g_pick_n ? g
 static ImportFn g_upscale_try;
 static void upscale_try_hook(Ctx *c, void *user) { (void)user; RET(1); }
 static void rate_install(void) {
-    if (!tomo_hook(0x710028b2b8ull, rate_pick_hook, &g_rate_pick)) printf("display: the frame-rate pick hook is not installed (the game judges its frame time with the refresh wait in it)%c", 10);
-    if (!tomo_hook(0x7100ab7090ull, upscale_try_hook, &g_upscale_try)) printf("tomo: the face paint upscaler hook is not installed (opening the canvas takes a long time)%c", 10);
+    if (!tomo_hook((GUEST_BASE + 0x0028b2b8ull), rate_pick_hook, &g_rate_pick)) printf("display: the frame-rate pick hook is not installed (the game judges its frame time with the refresh wait in it)%c", 10);
+    if (!tomo_hook((GUEST_BASE + 0x00ab7090ull), upscale_try_hook, &g_upscale_try)) printf("tomo: the face paint upscaler hook is not installed (opening the canvas takes a long time)%c", 10);
 }
 static void pointer_install(void) {
     if (getenv("TOMO_MOUSE") && getenv("TOMO_MOUSE")[0] == '0') return;
-    if (!tomo_hook(0x710022dce0ull, pointer_hook, &g_pointer_update)) printf("mouse: the hand pointer hook is not installed (the mouse cannot move the hand)%c", 10);
-    if (!tomo_hook(0x7101bc8588ull, pen_place_hook, &g_pen_place)) printf("mouse: the pen hook is not installed (the mouse cannot paint)%c", 10);
-    if (!tomo_hook(0x710044d090ull, isle_input_hook, &g_isle_input)) printf("mouse: the island camera hook is not installed (the mouse cannot move the island)%c", 10);
-    if (!tomo_hook(0x710026dca0ull, pane_draw_hook, &g_pane_draw)) printf("mouse: the pane draw hook is not installed (button prompts cannot be clicked)%c", 10);
+    if (!tomo_hook((GUEST_BASE + 0x0022dce0ull), pointer_hook, &g_pointer_update)) printf("mouse: the hand pointer hook is not installed (the mouse cannot move the hand)%c", 10);
+    if (!tomo_hook((GUEST_BASE + 0x01bc8588ull), pen_place_hook, &g_pen_place)) printf("mouse: the pen hook is not installed (the mouse cannot paint)%c", 10);
+    if (!tomo_hook((GUEST_BASE + 0x0044d090ull), isle_input_hook, &g_isle_input)) printf("mouse: the island camera hook is not installed (the mouse cannot move the island)%c", 10);
+    if (!tomo_hook((GUEST_BASE + 0x0026dca0ull), pane_draw_hook, &g_pane_draw)) printf("mouse: the pane draw hook is not installed (button prompts cannot be clicked)%c", 10);
 }
 /* Line log (1.0.4; on in every build since 2026-11-01, TOMO_PICKLOG=0: off): every line the game picks for a balloon
  * ([game 0x71004bbb20]: message file, candidate labels, ...; returns {UTF-16 text, length, index | file id << 32} through x8)
@@ -2063,12 +2063,12 @@ static void pick_log(Ctx *c, void *user) {
 static void heaplog_install(void) {
     trace_install();
     if (!(getenv("TOMO_PICKLOG") && getenv("TOMO_PICKLOG")[0] == '0') && g_main.text_size == 0x256d250)
-        printf("picklog: line log hook %s\n", hook_install(0x71004bbb20ull, pick_log, NULL, &g_pick_orig) ? "installed" : "NOT installed");
-    if (getenv("TOMO_TASKLOG")) printf("tasklog: hook %s\n", tomo_hook(0x71005e1ffcull, tasklog_step, &g_task_step) ? "installed" : "NOT installed");
-    if (getenv("TOMO_LOADLOG") && g_main.text_size == 0x256d250) { g_loadlog_t0 = GetTickCount64(); printf("loadlog: hook %s\n", hook_install(0x710021c874ull, loadlog_res_load, NULL, &g_res_load) ? "installed" : "NOT installed"); }
+        printf("picklog: line log hook %s\n", hook_install((GUEST_BASE + 0x004bbb20ull), pick_log, NULL, &g_pick_orig) ? "installed" : "NOT installed");
+    if (getenv("TOMO_TASKLOG")) printf("tasklog: hook %s\n", tomo_hook((GUEST_BASE + 0x005e1ffcull), tasklog_step, &g_task_step) ? "installed" : "NOT installed");
+    if (getenv("TOMO_LOADLOG") && g_main.text_size == 0x256d250) { g_loadlog_t0 = GetTickCount64(); printf("loadlog: hook %s\n", hook_install((GUEST_BASE + 0x0021c874ull), loadlog_res_load, NULL, &g_res_load) ? "installed" : "NOT installed"); }
     if (!getenv("TOMO_HEAPLOG")) return;
-    printf("heaplog: hook %s\n", tomo_hook(0x71001e68c0ull, heaplog_try_alloc, &g_try_alloc) ? "installed" : "NOT installed");
-    if (g_main.text_size == 0x256d250) printf("heaplog: operator new hook %s\n", hook_install(0x710038f530ull, heaplog_op_new, NULL, &g_op_new) ? "installed" : "NOT installed");
+    printf("heaplog: hook %s\n", tomo_hook((GUEST_BASE + 0x001e68c0ull), heaplog_try_alloc, &g_try_alloc) ? "installed" : "NOT installed");
+    if (g_main.text_size == 0x256d250) printf("heaplog: operator new hook %s\n", hook_install((GUEST_BASE + 0x0038f530ull), heaplog_op_new, NULL, &g_op_new) ? "installed" : "NOT installed");
 }
 
 /* TEST ONLY, TOMO_MEMSCAN=<step>:<op>,... with SSBU_SEQ: a search for a game value that follows the input (the hand cursor).
@@ -2115,7 +2115,7 @@ void tomo_memscan_step(int step) {
                         const float *f = (const float *)(uintptr_t)o;
                         if (f[0x50 / 4] != 0.0f || f[0x54 / 4] != 1.0f || f[0x58 / 4] != 0.0f) continue;
                         uint64_t vt = *(const uint64_t *)(uintptr_t)o;
-                        if (vt < 0x7103000000ull || vt >= 0x7106000000ull) continue;
+                        if (vt < (GUEST_BASE + 0x03000000ull) || vt >= (GUEST_BASE + 0x06000000ull)) continue;
                         int unit = 1;
                         for (int row = 0; row < 3; row++) { const float *m = f + 2 + row * 4; float l = m[0] * m[0] + m[1] * m[1] + m[2] * m[2]; if (!(l > 0.98f && l < 1.02f)) unit = 0; }
                         if (!unit) continue;
@@ -2150,7 +2150,7 @@ void tomo_memscan_step(int step) {
                 MEMORY_BASIC_INFORMATION mi;
                 if ((p & 0xfff) == 0xff8 || p == (a & ~7ull)) if (!VirtualQuery((void *)(uintptr_t)p, &mi, sizeof mi) || mi.State != MEM_COMMIT) break;
                 uint64_t w = *(const uint64_t *)(uintptr_t)p;
-                if (w >= 0x7103000000ull && w < 0x7106000000ull && (w & 7) == 0) { obj = p; vt = w; break; }
+                if (w >= (GUEST_BASE + 0x03000000ull) && w < (GUEST_BASE + 0x06000000ull) && (w & 7) == 0) { obj = p; vt = w; break; }
             }
             shown++;
             printf("memscan:   %llx = %u / %g (snap %u): object %llx + 0x%llx, vtable %llx%c", (unsigned long long)a, vw, g_ms[i].v, g_ms[i].i0, (unsigned long long)obj, (unsigned long long)(obj ? a - obj : 0), (unsigned long long)vt, 10);

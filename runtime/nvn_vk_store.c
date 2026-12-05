@@ -18,8 +18,8 @@
 #include "hostrt.h"
 
 #define VKS_DCTX_SIZE 0x271f0u
-#define VKS_ZSTD_DECOMPRESS GA(0x71039a4040ULL)
-#define VKS_ZSTD_FREE GA(0x71039a3e70ULL)
+#define VKS_ZSTD_DECOMPRESS GA((GUEST_BASE + 0x039a4040ull))
+#define VKS_ZSTD_FREE GA((GUEST_BASE + 0x039a3e70ull))
 #define VKS_SLICE (64ull << 20)
 #define VKS_ROOM 0x40000ull
 

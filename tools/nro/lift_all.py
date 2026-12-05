@@ -10,7 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import nro_info
 
-NRO_BASE = 0x7200000000      # 0x7100000000 main image, 0x7300000000 import placeholders, 0x7400000000 host functions
+NRO_BASE = int(os.environ.get('RECOMP_GUEST_BASE') or '0x7100000000', 0) + 0x100000000      # (runtime.h GUEST_NRO_BASE) 0x7100000000 main image, 0x7300000000 import placeholders, 0x7400000000 host functions
 ALIGN = 0x200000             # 2 MB slots keep addresses readable; total stays far below 0x7300000000
 
 

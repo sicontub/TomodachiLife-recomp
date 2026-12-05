@@ -32,7 +32,7 @@
 #include <string.h>
 #include "hostrt.h"
 
-#define NRO_BASE 0x7200000000ULL
+#define NRO_BASE GUEST_NRO_BASE
 #define NRO_SLOT_SHIFT 21                      /* 2 MB */
 #define NRO_MAX_SLOTS 0x800                    /* up to IMPORT_BASE */
 

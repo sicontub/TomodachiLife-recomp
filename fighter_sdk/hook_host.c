@@ -546,7 +546,7 @@ static int hk_check(const char *what, int ok) { printf("hook selftest: %-64s %s\
 
 /* main: f_7101519430 is `x0 = ((x1 & 0xfe) != 28)`: no memory, no calls (gen_eh_o2\c_01c2.c) */
 static void hook_selftest_main(Ctx *c) {
-    const uint64_t A = GA(0x7101519430ull);
+    const uint64_t A = GA((GUEST_BASE + 0x01519430ull));
     ImportFn f = function_at(A);
     Ctx saved = *c; int bad = 0;
     hook_census("main", fn_table, fn_table_count);
@@ -596,7 +596,7 @@ static void hook_selftest_module(Ctx *c, NroModule *m) {
     char what[96]; snprintf(what, sizeof what, "%s", m->info->name);
     hook_census(what, m->fns, m->fn_count);
     if (strcmp(m->info->name, "lua2cpp_common") != 0) return;
-    const uint64_t CALLER = 0x7200024160ull, CALLEE = 0x720052f180ull;
+    const uint64_t CALLER = (GUEST_NRO_BASE + 0x00024160ull), CALLEE = (GUEST_NRO_BASE + 0x0052f180ull);
     ImportFn f = function_at(CALLER);
     static uint64_t val[2];
     Ctx saved = *c; int bad = 0;

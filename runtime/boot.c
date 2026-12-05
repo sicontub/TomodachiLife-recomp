@@ -557,7 +557,7 @@ int main(int argc, char **argv) {
             for (int i = 19; i < 29; i++) printf("  x%d %016llx%s", i, (unsigned long long)g_main_ctx->x[i], i % 3 == 0 ? "\n" : "");
             printf("\n");
             if (g_game_build != GAME_OTHER) {   /* SSBU only: the global std::map at 0x710593c3c0 the main thread walks: header and first nodes */
-                uint64_t m = GA(0x710593c3c0ULL);
+                uint64_t m = GA((GUEST_BASE + 0x0593c3c0ull));
                 printf("map header: [+0]=%llx [+8]=%llx [+10]=%llx  size=%llx\n", (unsigned long long)rd64(m),
                        (unsigned long long)rd64(m + 8), (unsigned long long)rd64(m + 16), (unsigned long long)rd64(m + 24));
                 uint64_t n = rd64(m + 8);
